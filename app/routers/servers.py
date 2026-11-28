@@ -1066,8 +1066,6 @@ async def update_server_url(body: Server_url_update, database: Session = Depends
 
     slug = clean_server_slug(body.slug)
     previous = server_url_slug(server)
-    if slug and previous and previous.lower() == slug.lower():
-        return {"ok": True, "url_slug": previous}
     if not slug:
         server.url_slug = None
         if previous:

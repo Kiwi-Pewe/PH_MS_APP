@@ -698,16 +698,18 @@ async function selectChannel(channel, rowEl, opts) {
   const explicitReturnId = currentChannelId;
   const explicitBlocked = typeof explicitChannelNeedsGate === "function" && explicitChannelNeedsGate(channel);
   if (!explicitBlocked && channel && channel.channel_type === "voice" && voiceJoinedChannelId !== channel.id) {
-    const stageWasOpen = voiceStageChannelId != null;
-    const joined = typeof joinVoiceChannel === "function" ? await joinVoiceChannel(channel) : false;
-    if (!joined) return;
-    if (stageWasOpen) {
-      if (typeof closeVoiceStage === "function") closeVoiceStage();
-      const next = firstVisibleSidebarChannel();
-      if (next) await selectChannel(next);
-      else showNoChannelSelected();
+    if (!document.documentElement.classList.contains("oneira-phone")) {
+      const stageWasOpen = voiceStageChannelId != null;
+      const joined = typeof joinVoiceChannel === "function" ? await joinVoiceChannel(channel) : false;
+      if (!joined) return;
+      if (stageWasOpen) {
+        if (typeof closeVoiceStage === "function") closeVoiceStage();
+        const next = firstVisibleSidebarChannel();
+        if (next) await selectChannel(next);
+        else showNoChannelSelected();
+      }
+      return;
     }
-    return;
   }
   if (channel && channel.channel_type !== "voice" && typeof closeVoiceStage === "function") closeVoiceStage();
   if (typeof hideMentionPicker === "function") hideMentionPicker();
@@ -734,8 +736,10 @@ async function selectChannel(channel, rowEl, opts) {
   openForumPostSticky = false;
   openForumPostAuthorId = null;
   openForumPostAuthorUsername = null;
+  openForumPostAuthorNickname = null;
   openForumPostAvatar = null;
   openForumPostNameRole = null;
+  openForumPostCreatedAt = null;
   openForumPostTags = [];
   openForumPostReactions = [];
   document.getElementById("forum-back-btn").style.display = "none";
@@ -760,6 +764,7 @@ async function selectChannel(channel, rowEl, opts) {
   currentChannelId = channel.id;
   currentChannelType = channel.channel_type;
   currentChannelName = channel.name;
+  if (typeof syncMobilePlaceBar === "function") syncMobilePlaceBar();
 
   document.querySelectorAll(".channel-row").forEach(r => r.classList.remove("active"));
   const activeRow = document.querySelector(`.channel-row[data-channel-id="${channel.id}"]`);
@@ -812,6 +817,7 @@ async function selectChannel(channel, rowEl, opts) {
   if (scheduleView) scheduleView.style.display = "none";
   const voiceView = document.getElementById("voice-view");
   if (voiceView && channel.channel_type !== "voice") voiceView.style.display = "none";
+  if (channel.channel_type !== "voice" && typeof hideVoiceLobby === "function") hideVoiceLobby();
   const eventPage = document.getElementById("event-page");
   if (eventPage) eventPage.style.display = "none";
   if (typeof closeEventPageIf === "function" && openEventId) closeEventPageIf(openEventId);
@@ -824,6 +830,9 @@ async function selectChannel(channel, rowEl, opts) {
   if (membersSection) membersSection.style.display = "none";
   const applicationsSection = document.getElementById("server-applications-section");
   if (applicationsSection) applicationsSection.style.display = "none";
+  const customSection = document.getElementById("server-custom-section");
+  if (customSection) customSection.style.display = "none";
+  if (typeof clearServerCustomLiveView === "function") clearServerCustomLiveView();
   if (typeof markServerSectionActive === "function") markServerSectionActive("");
   else {
     const overviewRow = document.getElementById("server-section-overview");
@@ -977,7 +986,16 @@ async function selectChannel(channel, rowEl, opts) {
     channelComposer.style.display = "none";
     channelMessages.style.display = "none";
     channelEmpty.style.display = "none";
-    if (typeof openVoiceStage === "function") openVoiceStage(channel);
+    const pins = document.getElementById("channel-pins-btn");
+    if (pins) pins.style.display = "none";
+    const inThisVoice = Number(voiceJoinedChannelId) === Number(channel.id);
+    if (inThisVoice) {
+      if (typeof openVoiceStage === "function") openVoiceStage(channel);
+    } else if (document.documentElement.classList.contains("oneira-phone")) {
+      if (typeof showVoiceLobby === "function") showVoiceLobby(channel);
+    } else if (typeof openVoiceStage === "function") {
+      openVoiceStage(channel);
+    }
     noteChannelOpened(channel, explicitBlocked);
     return;
   }
@@ -1044,8 +1062,10 @@ function showNoChannelSelected() {
   openForumPostSticky = false;
   openForumPostAuthorId = null;
   openForumPostAuthorUsername = null;
+  openForumPostAuthorNickname = null;
   openForumPostAvatar = null;
   openForumPostNameRole = null;
+  openForumPostCreatedAt = null;
   openForumPostTags = [];
   openForumPostReactions = [];
   const back = document.getElementById("forum-back-btn");
@@ -1083,6 +1103,9 @@ function showNoChannelSelected() {
   if (membersSection) membersSection.style.display = "none";
   const applicationsSection = document.getElementById("server-applications-section");
   if (applicationsSection) applicationsSection.style.display = "none";
+  const customSection = document.getElementById("server-custom-section");
+  if (customSection) customSection.style.display = "none";
+  if (typeof clearServerCustomLiveView === "function") clearServerCustomLiveView();
   if (typeof markServerSectionActive === "function") markServerSectionActive("");
   const voicePanel = document.getElementById("voice-view");
   if (voicePanel) voicePanel.style.display = "none";
@@ -1228,6 +1251,7 @@ function applyChannelsReordered(channels) {
 
 function hideChannelSurfaces() {
   if (typeof clearServerCustomLiveView === "function") clearServerCustomLiveView();
+  if (typeof hideVoiceLobby === "function") hideVoiceLobby();
   ["announcements-view", "forums-view", "docs-view", "lists-view", "calendar-view", "doc-channel-view", "media-channel-view", "schedule-view", "event-page", "channel-body", "channel-composer", "server-overview", "server-members-section", "server-applications-section", "server-custom-section"].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -1235,4 +1259,5 @@ function hideChannelSurfaces() {
     el.style.display = "none";
   });
   if (typeof openEventId !== "undefined" && openEventId) openEventId = null;
+  if (typeof syncMobileEventPage === "function") syncMobileEventPage();
 }

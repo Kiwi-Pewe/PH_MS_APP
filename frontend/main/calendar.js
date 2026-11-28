@@ -36,8 +36,19 @@ function calendarServerZone() {
   return zone || "UTC";
 }
 
+function calendarLocalZone() {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+}
+
+function calendarZonesMatch() {
+  const server = calendarServerZone();
+  const local = calendarLocalZone();
+  if (server === local) return true;
+  return calendarAbbrev(server) === calendarAbbrev(local);
+}
+
 function calendarActiveZone() {
-  if (calendarZone === "local") return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  if (calendarZone === "local" && !calendarZonesMatch()) return calendarLocalZone();
   return calendarServerZone();
 }
 
@@ -245,12 +256,16 @@ function renderCalendar() {
   const monthPill = document.getElementById("calendar-view-month");
   const upcomingPill = document.getElementById("calendar-view-upcoming");
   const label = document.getElementById("calendar-month-label");
+  const zonesMatch = calendarZonesMatch();
+  if (zonesMatch && calendarZone === "local") calendarZone = "server";
   if (serverPill) {
+    serverPill.hidden = zonesMatch;
     serverPill.textContent = calendarAbbrev(calendarServerZone());
     serverPill.classList.toggle("is-on", calendarZone === "server");
   }
   if (localPill) {
-    localPill.textContent = calendarAbbrev(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    localPill.hidden = zonesMatch;
+    localPill.textContent = calendarAbbrev(calendarLocalZone());
     localPill.classList.toggle("is-on", calendarZone === "local");
   }
   if (monthPill) monthPill.classList.toggle("is-on", calendarView === "month");
@@ -997,6 +1012,8 @@ if (calendarViewUpcoming) {
 }
 const calendarEventClose = document.getElementById("calendar-event-close");
 if (calendarEventClose) calendarEventClose.addEventListener("click", closeCalendarEvent);
+const calendarEventDismiss = document.getElementById("calendar-event-dismiss");
+if (calendarEventDismiss) calendarEventDismiss.addEventListener("click", closeCalendarEvent);
 const calendarEventSave = document.getElementById("calendar-event-save");
 if (calendarEventSave) calendarEventSave.addEventListener("click", saveCalendarEvent);
 const calendarEventDelete = document.getElementById("calendar-event-delete");

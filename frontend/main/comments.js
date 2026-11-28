@@ -363,12 +363,25 @@ function closeAnnounceComments() {
   currentAnnounceCommentsPostId = null;
 }
 
-function paintAnnounceCommentsSnippet(post, surface) {
-  const host = document.getElementById("announce-comments-snippet");
-  if (!host || !post) return;
+function paintAnnounceCommentsReactions(post) {
+  const wrap = document.getElementById("announce-comments-react");
+  const host = document.getElementById("announce-comments-reactions");
+  if (!wrap || !host) return;
+  const rows = (post && post.reactions) || [];
+  wrap.hidden = !rows.length;
   host.replaceChildren();
-  const top = document.createElement("div");
-  top.className = "announce-comments-snippet-top";
+  if (!rows.length) return;
+  if (typeof fillAnnounceReactions === "function") fillAnnounceReactions(host, post);
+}
+
+function paintAnnounceCommentsSnippet(post, surface) {
+  const head = document.getElementById("announce-comments-head");
+  const host = document.getElementById("announce-comments-snippet");
+  if (!post) return;
+  if (head) head.replaceChildren();
+  if (host) host.replaceChildren();
+  const top = head || document.createElement("div");
+  if (!head) top.className = "announce-comments-snippet-top";
   const avatar = document.createElement("div");
   avatar.className = "cluster-avatar";
   const label = post.display_name || post.username || "Unknown";
@@ -376,27 +389,50 @@ function paintAnnounceCommentsSnippet(post, surface) {
   else avatar.textContent = (label || "?").charAt(0).toUpperCase();
   const meta = document.createElement("div");
   meta.className = "announce-comments-snippet-meta";
+  const who = document.createElement("div");
+  who.className = "announce-comments-snippet-who";
   const name = document.createElement("div");
   name.className = "announce-post-name";
   name.textContent = label;
   if (surface !== "news" && typeof applyServerNameColor === "function") applyServerNameColor(name, post.sender_id, post.name_role || post.nameRole);
+  who.appendChild(name);
+  if (post.created_at && typeof formatClusterTime === "function") {
+    const when = document.createElement("div");
+    when.className = "announce-comments-snippet-when";
+    when.textContent = formatClusterTime(typeof parseUtcTimestamp === "function" ? parseUtcTimestamp(post.created_at) : post.created_at);
+    who.appendChild(when);
+  }
   const title = document.createElement("div");
   title.className = "announce-comments-snippet-title";
   if (surface === "news" && typeof fillNewsMarkdown === "function") fillNewsMarkdown(title, post.title || "");
   else title.textContent = post.title || "";
-  meta.appendChild(name);
+  meta.appendChild(who);
   meta.appendChild(title);
   top.appendChild(avatar);
   top.appendChild(meta);
-  host.appendChild(top);
-  if (post.body) {
-    const body = document.createElement("div");
-    body.className = "announce-comments-snippet-body";
-    if (surface === "news" && typeof fillNewsMarkdown === "function") fillNewsMarkdown(body, post.body);
-    else if (typeof fillMentionText === "function") fillMentionText(body, post.body, post.mentionUsers, post.mentionRoles, { rich: true });
-    else body.textContent = post.body;
-    host.appendChild(body);
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "icon-btn announce-comments-snippet-close";
+  close.title = "Close";
+  close.setAttribute("aria-label", "Close");
+  close.innerHTML = "&times;";
+  close.addEventListener("click", (e) => {
+    e.stopPropagation();
+    closeAnnounceComments();
+  });
+  top.appendChild(close);
+  if (host) {
+    if (post.body) {
+      const body = document.createElement("div");
+      body.className = "announce-comments-snippet-body";
+      if (surface === "news" && typeof fillNewsMarkdown === "function") fillNewsMarkdown(body, post.body);
+      else if (typeof fillMentionText === "function") fillMentionText(body, post.body, post.mentionUsers, post.mentionRoles, { rich: true });
+      else body.textContent = post.body;
+      host.appendChild(body);
+    }
+    if (!head) host.insertBefore(top, host.firstChild);
   }
+  paintAnnounceCommentsReactions(post);
 }
 
 function ensureAnnounceCommentsOverlay() {

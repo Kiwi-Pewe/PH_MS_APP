@@ -10,6 +10,7 @@ let channelSettingsForumSettings = { guidelines: "", require_tags: false, defaul
 let channelSettingsSavedGuidelines = "";
 let channelSettingsForumReactionPick = null;
 let channelSettingsPermRoleId = "members";
+let channelSettingsPermPhoneOpen = false;
 let channelSettingsPermDisplay = {};
 let channelSettingsPermLive = [
   "manage_channels", "manage_webhooks", "mention_everyone", "bypass_slowmode",
@@ -437,6 +438,31 @@ function channelSettingsPermIsLive(permId) {
     && channelSettingsPermLive.indexOf(permId) !== -1;
 }
 
+function channelSettingsIsPhone() {
+  return document.documentElement.classList.contains("oneira-phone");
+}
+
+function paintChannelSettingsPermPhonePane() {
+  const page = document.getElementById("channel-settings-permissions");
+  if (page) page.classList.toggle("is-perm-editor", channelSettingsIsPhone() && channelSettingsPermPhoneOpen);
+}
+
+function openChannelSettingsPermEditor(roleId) {
+  channelSettingsPermRoleId = roleId;
+  channelSettingsPermPhoneOpen = channelSettingsIsPhone();
+  paintChannelSettingsPermissions();
+  if (!channelSettingsPermPhoneOpen) return;
+  const main = document.getElementById("channel-settings-main");
+  if (main) main.scrollTop = 0;
+}
+
+function closeChannelSettingsPermEditor() {
+  channelSettingsPermPhoneOpen = false;
+  paintChannelSettingsPermissions();
+  const main = document.getElementById("channel-settings-main");
+  if (main) main.scrollTop = 0;
+}
+
 function paintChannelSettingsPermRoles() {
   const host = document.getElementById("channel-settings-perms-role-list");
   if (!host) return;
@@ -459,8 +485,7 @@ function paintChannelSettingsPermRoles() {
     btn.appendChild(swatch);
     btn.appendChild(name);
     btn.addEventListener("click", () => {
-      channelSettingsPermRoleId = role.id;
-      paintChannelSettingsPermissions();
+      openChannelSettingsPermEditor(role.id);
     });
     host.appendChild(btn);
   });
@@ -728,6 +753,7 @@ function paintChannelSettingsPermissions() {
   }
   const sync = document.getElementById("channel-settings-perms-sync");
   if (sync) sync.hidden = channelSettingsKind === "category";
+  paintChannelSettingsPermPhonePane();
   paintChannelSettingsPermRoles();
   paintChannelSettingsPermBody();
 }
@@ -774,6 +800,7 @@ function showChannelSettingsTab(tab) {
     btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
   });
   if (tab === "permissions") {
+    channelSettingsPermPhoneOpen = false;
     paintChannelSettingsPermissions();
     loadChannelSettingsRolePerms();
   }
@@ -941,8 +968,11 @@ function paintChannelSettingsShell() {
   if (label) label.textContent = channelSettingsLabel(channelSettingsTarget, channelSettingsKind);
   const nameLabel = document.getElementById("channel-settings-name-label");
   if (nameLabel) nameLabel.textContent = isCategory ? "Category Name" : "Channel Name";
+  const deleteLabel = isCategory ? "Delete Category" : "Delete Channel";
   const deleteBtn = document.getElementById("channel-settings-delete");
-  if (deleteBtn) deleteBtn.textContent = isCategory ? "Delete Category" : "Delete Channel";
+  if (deleteBtn) deleteBtn.textContent = deleteLabel;
+  const overviewDelete = document.getElementById("channel-settings-overview-delete");
+  if (overviewDelete) overviewDelete.textContent = deleteLabel;
   document.querySelectorAll("#channel-settings-nav .is-channel-only").forEach((btn) => {
     btn.hidden = isCategory;
   });
@@ -1521,6 +1551,7 @@ function openChannelSettings(kind, target) {
   channelSettingsSavedExplicit = !!target.explicit;
   const membersRole = channelSettingsRoleChoices().find((row) => row.builtin) || channelSettingsRoleChoices()[0];
   channelSettingsPermRoleId = membersRole ? membersRole.id : "members";
+  channelSettingsPermPhoneOpen = false;
   channelSettingsPermDisplay = {};
   paintChannelSettingsPrivate();
   paintChannelSettingsExplicit();
@@ -1553,6 +1584,7 @@ function closeChannelSettingsChrome() {
   isChannelSettingsOpen = false;
   channelSettingsKind = null;
   channelSettingsTarget = null;
+  channelSettingsPermPhoneOpen = false;
   const overlay = document.getElementById("channel-settings-overlay");
   if (overlay) overlay.hidden = true;
   cancelChannelSettingsName();
@@ -1692,13 +1724,28 @@ if (permsClearAll) permsClearAll.addEventListener("click", () => saveChannelSett
 const permsSync = document.getElementById("channel-settings-perms-sync");
 if (permsSync) permsSync.addEventListener("click", () => syncChannelWithCategory());
 
-document.getElementById("channel-settings-delete").addEventListener("click", () => {
+function openChannelSettingsDelete() {
   if (!channelSettingsTarget) return;
   const kind = channelSettingsKind;
   const target = channelSettingsTarget;
   closeChannelSettingsChrome();
   if (typeof openDeleteConfirm === "function") openDeleteConfirm(kind, target);
+}
+document.getElementById("channel-settings-delete").addEventListener("click", () => {
+  openChannelSettingsDelete();
 });
+const overviewDeleteBtn = document.getElementById("channel-settings-overview-delete");
+if (overviewDeleteBtn) {
+  overviewDeleteBtn.addEventListener("click", () => {
+    openChannelSettingsDelete();
+  });
+}
+const channelSettingsPermsBack = document.getElementById("channel-settings-perms-back");
+if (channelSettingsPermsBack) {
+  channelSettingsPermsBack.addEventListener("click", () => {
+    closeChannelSettingsPermEditor();
+  });
+}
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;

@@ -319,15 +319,18 @@ function clearMailSession() {
 }
 
 function paintMailBadge() {
-  const badge = document.getElementById("mail-badge");
-  if (!badge) return;
-  if (mailUnseenCount > 0) {
-    badge.hidden = false;
-    badge.textContent = mailUnseenCount > 9 ? "9+" : String(mailUnseenCount);
-  } else {
-    badge.hidden = true;
-    badge.textContent = "0";
-  }
+  const n = mailUnseenCount > 0 ? (mailUnseenCount > 9 ? "9+" : String(mailUnseenCount)) : "0";
+  ["mail-badge", "mobile-mail-badge"].forEach((id) => {
+    const badge = document.getElementById(id);
+    if (!badge) return;
+    if (mailUnseenCount > 0) {
+      badge.hidden = false;
+      badge.textContent = n;
+    } else {
+      badge.hidden = true;
+      badge.textContent = "0";
+    }
+  });
 }
 
 function feedRequestPack(alert) {
@@ -616,8 +619,16 @@ function paintMailTray() {
 
 function positionMailTray() {
   const tray = document.getElementById("mail-tray");
+  if (!tray) return;
+  if (document.documentElement.classList.contains("oneira-phone")) {
+    const bar = document.getElementById("mobile-oneira-bar");
+    tray.style.right = "";
+    tray.style.left = "";
+    tray.style.top = bar ? Math.round(bar.getBoundingClientRect().bottom + 6) + "px" : "";
+    return;
+  }
   const btn = document.getElementById("mail-tab");
-  if (!tray || !btn) return;
+  if (!btn) return;
   const rect = btn.getBoundingClientRect();
   tray.style.top = Math.round(rect.bottom + 6) + "px";
   tray.style.right = Math.round(window.innerWidth - rect.right) + "px";
@@ -1266,8 +1277,10 @@ document.addEventListener("mousedown", (e) => {
   if (!mailTrayOpen) return;
   const tray = document.getElementById("mail-tray");
   const btn = document.getElementById("mail-tab");
+  const mobileBtn = document.getElementById("mobile-mail-btn");
   if (tray && tray.contains(e.target)) return;
   if (btn && btn.contains(e.target)) return;
+  if (mobileBtn && mobileBtn.contains(e.target)) return;
   closeMailTray();
 });
 

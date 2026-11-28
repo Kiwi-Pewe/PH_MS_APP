@@ -121,8 +121,10 @@ let openForumPostLocked = false;
 let openForumPostSticky = false;
 let openForumPostAuthorId = null;
 let openForumPostAuthorUsername = null;
+let openForumPostAuthorNickname = null;
 let openForumPostAvatar = null;
 let openForumPostNameRole = null;
+let openForumPostCreatedAt = null;
 let openForumPostTags = [];
 let openForumPostReactions = [];
 

@@ -9,11 +9,11 @@ from app.r2 import ALLOWED_MIME, PROFILE_IMAGE_BYTES, SERVER_KEY_RE, attachment_
 from app.routers.deletion import deletion_fields, refresh_pending_messages
 from app.routers.reactions import reactions_for_messages
 from app.routers.realtime import party_broadcast, serialize_member, notify_user
-from app.routers.profile import avatar_lookup
+from app.routers.profile import avatar_lookup, public_avatar, public_display_name
 from app.routers.mentions import apply_party_mentions, decorate_history, accepted_reply_parent, reply_map_for
 from app.routers.feed import notify_activity_reply
 from app.site_moderation import mask_message_payloads
-from app.privacy import drop_blocked_rows, blocked_from_party_owner
+from app.privacy import drop_blocked_rows, blocked_from_party_owner, accepted_friend_ids
 from app.routers.messages import mute_until_for, mute_public
 from datetime import datetime
 import random
@@ -35,8 +35,45 @@ def clean_party_name(value):
         name = name[:PARTY_NAME_MAX]
     return name
 
+def party_create_eligible_ids(database, owner_id, allow_friends_of_friends):
+    friends = set(accepted_friend_ids(database, owner_id))
+    friends.discard(owner_id)
+    if not allow_friends_of_friends:
+        return friends
+    extra = set()
+    for friend_id in friends:
+        extra.update(accepted_friend_ids(database, friend_id))
+    extra.discard(owner_id)
+    return friends | extra
+
+@router.get("/party_create_people")
+def party_create_people(friends_of_friends: bool = False, database: Session = Depends(get_db), current_user: UserInfo = Depends(get_current_user)):
+    friends = set(accepted_friend_ids(database, current_user.id))
+    eligible = party_create_eligible_ids(database, current_user.id, friends_of_friends)
+    accounts = {row.id: row for row in database.query(UserInfo).filter(UserInfo.id.in_(eligible)).all()} if eligible else {}
+    people = []
+    for user_id in eligible:
+        account = accounts.get(user_id)
+        if not account:
+            continue
+        if blocked_from_party_owner(database, user_id, current_user.id):
+            continue
+        people.append({
+            "id": user_id,
+            "username": account.username,
+            "display_name": public_display_name(account),
+            "avatar": public_avatar(account),
+            "via": "friend" if user_id in friends else "fof",
+        })
+    people.sort(key=lambda row: (str(row.get("display_name") or row.get("username") or "").lower()))
+    return {"people": people}
+
 @router.post("/create_party")
 async def create_party(party: Party_create, database: Session = Depends(get_db), current_user: UserInfo = Depends(get_current_user)):
+    name = clean_party_name(party.party_name)
+    friends_only = bool(party.friends_only)
+    allow_fof = bool(party.allow_friends_of_friends)
+    eligible = party_create_eligible_ids(database, current_user.id, allow_fof)
 
     while True:
         potential_id = random.randint(1000, 9999)
@@ -46,8 +83,10 @@ async def create_party(party: Party_create, database: Session = Depends(get_db),
 
     new_party = Parties(
         id=potential_id,
-        party_name=party.party_name,
-        created_by_id=current_user.id
+        party_name=name,
+        created_by_id=current_user.id,
+        friends_only=friends_only,
+        allow_friends_of_friends=allow_fof,
     )
     database.add(new_party)
 
@@ -58,6 +97,8 @@ async def create_party(party: Party_create, database: Session = Depends(get_db),
     seated = {current_user.id}
     for user in party.member_ids:
         if user in seated:
+            continue
+        if user not in eligible:
             continue
         if blocked_from_party_owner(database, user, current_user.id):
             continue

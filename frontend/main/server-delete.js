@@ -116,13 +116,17 @@ function applyServerDeleted(serverId) {
 }
 
 (function bindDeleteServerChrome() {
-  const btn = document.getElementById("server-settings-delete");
-  if (btn) {
+  const btns = [
+    document.getElementById("server-settings-delete"),
+    document.getElementById("server-settings-overview-delete")
+  ];
+  btns.forEach((btn) => {
+    if (!btn) return;
     btn.addEventListener("click", (e) => {
       e.preventDefault();
       openDeleteServerSubmenu();
     });
-  }
+  });
   const close = document.getElementById("delete-server-close");
   const cancel = document.getElementById("delete-server-cancel");
   const confirm = document.getElementById("delete-server-confirm");
@@ -246,8 +250,14 @@ async function confirmTransferServerSubmenu() {
 }
 
 (function bindTransferServerChrome() {
-  const btn = document.getElementById("server-settings-transfer");
-  if (btn) btn.addEventListener("click", () => { openTransferServerSubmenu(); });
+  const btns = [
+    document.getElementById("server-settings-transfer"),
+    document.getElementById("server-settings-overview-transfer")
+  ];
+  btns.forEach((btn) => {
+    if (!btn) return;
+    btn.addEventListener("click", () => { openTransferServerSubmenu(); });
+  });
   const close = document.getElementById("transfer-server-close");
   const cancel = document.getElementById("transfer-server-cancel");
   const confirm = document.getElementById("transfer-server-confirm");

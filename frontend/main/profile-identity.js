@@ -89,6 +89,12 @@ function ensureIdentityLayout(layout) {
 }
 
 function identityLayout() {
+  if (typeof profileIsOwn !== "undefined" && profileIsOwn) {
+    return ensureIdentityLayout(profileDraft || profileSavedLayout || {});
+  }
+  if (typeof phoneMiniOwnLayout !== "undefined" && phoneMiniOwnLayout) {
+    return ensureIdentityLayout(phoneMiniOwnLayout);
+  }
   return ensureIdentityLayout(profileDraft || profileSavedLayout || {});
 }
 
@@ -391,15 +397,67 @@ function applyOwnPresenceMode(mode) {
     ws.send(JSON.stringify({ type: "presence", status: ownPresenceMode() }));
   }
   paintOwnPresence();
-  if (typeof refreshMiniProfileEditorCard === "function") refreshMiniProfileEditorCard();
+  if (typeof refreshPhoneMiniSurfaces === "function") refreshPhoneMiniSurfaces();
+  else if (typeof refreshMiniProfileEditorCard === "function") refreshMiniProfileEditorCard();
   if (typeof paintProfileOptionsPresence === "function") paintProfileOptionsPresence();
 }
 
-function editMiniProfileMedia(kind) {
+async function saveOwnIdentityMediaNow(kind, media) {
+  const slot = kind === "banner" ? "banner" : "avatar";
+  const copy = cloneIdentityMedia(media);
+  let layout = null;
+  let apply = false;
+  if (typeof profileIsOwn !== "undefined" && profileIsOwn && (profileDraft || profileSavedLayout)) {
+    layout = profileDraft || (typeof cloneProfileLayout === "function"
+      ? cloneProfileLayout(profileSavedLayout)
+      : profileSavedLayout);
+    profileDraft = layout;
+    apply = true;
+  } else if (typeof getPhoneMiniOwnLayout === "function") {
+    layout = await getPhoneMiniOwnLayout();
+  }
+  if (!layout) throw new Error("Could not save profile.");
+  ensureIdentityLayout(layout);
+  layout.identity[slot] = copy;
+  await flushIdentityUploads(layout);
+  if (typeof stampOwnLocalTimeTimezone === "function") stampOwnLocalTimeTimezone(layout);
+  if (typeof stampClockNamedTimezones === "function") stampClockNamedTimezones(layout);
+  const cols = typeof PROFILE_COLS !== "undefined" ? PROFILE_COLS : 32;
+  const response = await profileApi("/profile_layout", {
+    method: "POST",
+    body: JSON.stringify(Object.assign({ grid_cols: cols }, layout || { pages: [] }))
+  });
+  if (!response.ok) throw new Error("Could not save profile.");
+  const data = await response.json();
+  if (apply && typeof applyProfilePayload === "function") {
+    applyProfilePayload(data);
+    if (typeof isProfileOpen !== "undefined" && isProfileOpen && typeof paintProfileChrome === "function") {
+      paintProfileChrome();
+    }
+  } else {
+    rememberOwnIdentity(data.layout || layout);
+    if (typeof setPhoneMiniOwnLayout === "function") {
+      setPhoneMiniOwnLayout(typeof cloneProfileLayout === "function"
+        ? cloneProfileLayout(data.layout || layout)
+        : (data.layout || layout));
+    }
+  }
+  if (typeof paintOwnFooterAvatar === "function") paintOwnFooterAvatar();
+  if (typeof refreshOpenMiniProfile === "function") await refreshOpenMiniProfile();
+}
+
+function editMiniProfileMedia(kind, opts) {
   if (kind !== "avatar" && kind !== "banner") return;
   if (typeof openIdentityPicker !== "function") return;
-  const current = typeof getIdentityMedia === "function" ? getIdentityMedia(kind) : {};
+  const current = (opts && opts.current)
+    || (typeof getIdentityMedia === "function" ? getIdentityMedia(kind) : {});
   openIdentityPicker(kind, current, (media) => {
+    if (opts && opts.saveNow) {
+      saveOwnIdentityMediaNow(kind, media).catch((err) => {
+        window.alert((err && err.message) || "Could not save profile.");
+      });
+      return;
+    }
     if (typeof applyIdentityDraft === "function") applyIdentityDraft(kind, media);
     if (typeof markProfileDirty === "function") markProfileDirty();
     if (typeof refreshMiniProfileEditorCard === "function") refreshMiniProfileEditorCard();
@@ -786,15 +844,52 @@ function openIdentityPicker(kind, current, onPicked) {
   document.body.appendChild(overlay);
 }
 
+function identityCropFrame(kind) {
+  if (kind === "banner") {
+    return { w: 480, h: 160, pad: 32, circle: false, title: "Edit Banner" };
+  }
+  return { w: 248, h: 248, pad: 16, circle: true, title: "Edit Profile Picture" };
+}
+
+function sizeIdentityCropStage(box, stage, hole, design, used) {
+  if (!box || !stage || !hole || !design || !used) return;
+  const style = window.getComputedStyle(box);
+  const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+  const avail = Math.max(120, box.clientWidth - padX);
+  const want = design.w + design.pad * 2;
+  let w = design.w;
+  let h = design.h;
+  let pad = design.pad;
+  if (avail && want > avail) {
+    const scale = avail / want;
+    w = Math.max(1, Math.round(design.w * scale));
+    h = Math.max(1, Math.round(design.h * scale));
+    pad = Math.max(8, Math.round(design.pad * scale));
+  }
+  used.w = w;
+  used.h = h;
+  used.pad = pad;
+  stage.style.width = (w + pad * 2) + "px";
+  stage.style.height = (h + pad * 2) + "px";
+  hole.style.left = pad + "px";
+  hole.style.top = pad + "px";
+  hole.style.width = w + "px";
+  hole.style.height = h + "px";
+}
+
 function openIdentityCropper(kind, media, onApply, onCancel) {
   const working = cloneIdentityMedia(media);
   working.crop = normalizeIdentityCrop(working.crop);
-  const used = kind === "banner"
-    ? { w: 480, h: 160, circle: false, title: "Edit Banner" }
-    : { w: 248, h: 248, circle: true, title: "Edit Profile Picture" };
-  const pad = kind === "banner" ? 32 : 16;
-  const stageW = used.w + pad * 2;
-  const stageH = used.h + pad * 2;
+  const design = identityCropFrame(kind);
+  const used = {
+    w: design.w,
+    h: design.h,
+    pad: design.pad,
+    circle: design.circle,
+    title: design.title
+  };
+  const stageW = used.w + used.pad * 2;
+  const stageH = used.h + used.pad * 2;
 
   const overlay = document.createElement("div");
   overlay.className = "identity-overlay";
@@ -819,8 +914,8 @@ function openIdentityCropper(kind, media, onApply, onCancel) {
   img.src = identitySrc(working);
   const hole = document.createElement("div");
   hole.className = "identity-crop-hole" + (used.circle ? " is-circle" : " is-banner");
-  hole.style.left = pad + "px";
-  hole.style.top = pad + "px";
+  hole.style.left = used.pad + "px";
+  hole.style.top = used.pad + "px";
   hole.style.width = used.w + "px";
   hole.style.height = used.h + "px";
   stage.appendChild(img);
@@ -862,11 +957,16 @@ function openIdentityCropper(kind, media, onApply, onCancel) {
 
   function layout() {
     if (!img.naturalWidth) return;
-    working.crop = applyIdentityCropToImg(img, working.crop, used.w, used.h, pad, pad);
+    working.crop = applyIdentityCropToImg(img, working.crop, used.w, used.h, used.pad, used.pad);
     zoom.value = String(working.crop.zoom);
   }
 
-  img.addEventListener("load", layout);
+  function fitStage() {
+    sizeIdentityCropStage(box, stage, hole, design, used);
+    layout();
+  }
+
+  img.addEventListener("load", fitStage);
   zoom.addEventListener("input", () => {
     working.crop.zoom = Number(zoom.value) || 1;
     layout();
@@ -910,5 +1010,6 @@ function openIdentityCropper(kind, media, onApply, onCancel) {
 
   overlay.appendChild(box);
   document.body.appendChild(overlay);
-  if (img.complete) layout();
+  fitStage();
+  window.requestAnimationFrame(fitStage);
 }

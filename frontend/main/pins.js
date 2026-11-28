@@ -87,10 +87,28 @@ async function syncPinsForOpenChat() {
   await refreshPinIdsForScope(scope);
 }
 
+function pinsUseMobileScreen() {
+  return typeof oneiraIsPhone === "function" && oneiraIsPhone();
+}
+
+function mobilePinsScreenOpen() {
+  return !!(pinsUseMobileScreen()
+    && typeof mobileSearchScreenOpen === "function"
+    && mobileSearchScreenOpen()
+    && typeof mobileSearchTab !== "undefined"
+    && mobileSearchTab === "pins");
+}
+
+function closeMobilePinsScreen() {
+  pinsPanelOpen = false;
+  if (mobilePinsScreenOpen() && typeof closeMobileSearch === "function") closeMobileSearch();
+}
+
 function closePinsPanel() {
   pinsPanelOpen = false;
   const panel = document.getElementById("pins-panel");
   if (panel) panel.hidden = true;
+  closeMobilePinsScreen();
 }
 
 function ensurePinsPanel() {
@@ -114,6 +132,21 @@ function ensurePinsPanel() {
 }
 
 async function togglePinsPanel() {
+  if (pinsUseMobileScreen()) {
+    if (typeof mobileSearchScreenOpen === "function" && mobileSearchScreenOpen()) {
+      if (typeof mobileSearchTab !== "undefined" && mobileSearchTab === "pins") {
+        if (typeof closeMobileSearch === "function") closeMobileSearch();
+        pinsPanelOpen = false;
+        return;
+      }
+      pinsPanelOpen = true;
+      if (typeof setMobileSearchTab === "function") setMobileSearchTab("pins");
+      return;
+    }
+    if (typeof openMobileSearch === "function") openMobileSearch("pins");
+    pinsPanelOpen = true;
+    return;
+  }
   if (pinsPanelOpen) {
     closePinsPanel();
     return;
@@ -121,22 +154,12 @@ async function togglePinsPanel() {
   await openPinsPanel(1);
 }
 
-async function openPinsPanel(page) {
+async function fetchPinsPage(page) {
   const scope = await resolveCurrentPinScope();
-  if (!scope) return;
+  if (!scope) return { error: "This chat doesn't have any pinned messages...yet." };
   pinsScopeKind = scope.kind;
   pinsScopeId = scope.id;
   pinsPage = Math.max(1, page || 1);
-  const panel = ensurePinsPanel();
-  pinsPanelOpen = true;
-  panel.hidden = false;
-  const body = document.getElementById("pins-panel-body");
-  const footer = document.getElementById("pins-panel-footer");
-  if (body) body.replaceChildren();
-  if (footer) {
-    footer.hidden = true;
-    footer.replaceChildren();
-  }
   try {
     const response = await fetch(
       `https://${serverAddress}/pins/${scope.kind}/${scope.id}?page=${pinsPage}`,
@@ -144,30 +167,17 @@ async function openPinsPanel(page) {
     );
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      if (body) {
-        const empty = document.createElement("div");
-        empty.className = "pins-panel-empty";
-        empty.textContent = (typeof data.detail === "string" && data.detail) || "Could not load pins.";
-        body.appendChild(empty);
-      }
-      return;
+      return { error: (typeof data.detail === "string" && data.detail) || "Could not load pins." };
     }
     pinsPages = data.pages || 1;
     pinsCanPin = data.can_pin !== false;
-    paintPinsPanel(data.messages || [], data);
+    return { messages: data.messages || [], meta: data };
   } catch (e) {
-    if (body) {
-      const empty = document.createElement("div");
-      empty.className = "pins-panel-empty";
-      empty.textContent = "Could not load pins.";
-      body.appendChild(empty);
-    }
+    return { error: "Could not load pins." };
   }
 }
 
-function paintPinsPanel(messages, meta) {
-  const body = document.getElementById("pins-panel-body");
-  const footer = document.getElementById("pins-panel-footer");
+function paintPinsList(body, footer, messages, meta, onPage) {
   if (!body) return;
   body.replaceChildren();
   if (!messages.length) {
@@ -192,7 +202,7 @@ function paintPinsPanel(messages, meta) {
   prev.className = "settings-row-btn";
   prev.textContent = "Previous";
   prev.disabled = page <= 1;
-  prev.addEventListener("click", () => openPinsPanel(page - 1));
+  prev.addEventListener("click", () => onPage(page - 1));
   const label = document.createElement("span");
   label.className = "pins-page-label";
   label.textContent = "Page " + page + " of " + pages;
@@ -201,10 +211,47 @@ function paintPinsPanel(messages, meta) {
   next.className = "settings-row-btn";
   next.textContent = "Next";
   next.disabled = page >= pages;
-  next.addEventListener("click", () => openPinsPanel(page + 1));
+  next.addEventListener("click", () => onPage(page + 1));
   footer.appendChild(prev);
   footer.appendChild(label);
   footer.appendChild(next);
+}
+
+function showPinsLoadError(body, text) {
+  if (!body) return;
+  body.replaceChildren();
+  const empty = document.createElement("div");
+  empty.className = "pins-panel-empty";
+  empty.textContent = text;
+  body.appendChild(empty);
+}
+
+async function openPinsPanel(page) {
+  if (pinsUseMobileScreen()) {
+    if (mobilePinsScreenOpen()) {
+      if (typeof paintMobileSearchBody === "function") paintMobileSearchBody();
+      return;
+    }
+    if (typeof openMobileSearch === "function") openMobileSearch("pins");
+    pinsPanelOpen = true;
+    return;
+  }
+  const panel = ensurePinsPanel();
+  pinsPanelOpen = true;
+  panel.hidden = false;
+  const body = document.getElementById("pins-panel-body");
+  const footer = document.getElementById("pins-panel-footer");
+  if (body) body.replaceChildren();
+  if (footer) {
+    footer.hidden = true;
+    footer.replaceChildren();
+  }
+  const result = await fetchPinsPage(page);
+  if (result.error) {
+    showPinsLoadError(body, result.error);
+    return;
+  }
+  paintPinsList(body, footer, result.messages, result.meta, (nextPage) => openPinsPanel(nextPage));
 }
 
 function buildPinRow(row) {
@@ -315,7 +362,11 @@ async function pinOrUnpinMessage(msg, wantPinned) {
       pinsScopeKind = data.scope_kind;
       pinsScopeId = data.scope_id;
     }
-    if (pinsPanelOpen) openPinsPanel(pinsPage);
+    if (pinsUseMobileScreen()) {
+      if (mobilePinsScreenOpen() && typeof paintMobileSearchBody === "function") paintMobileSearchBody();
+    } else if (pinsPanelOpen) {
+      openPinsPanel(pinsPage);
+    }
   } catch (e) {
     console.error("Pin failed, network error:", e);
   }
@@ -337,6 +388,9 @@ function highlightMessageInView(messageId) {
 }
 
 async function jumpToPinnedMessage(row) {
+  if (typeof closeMobileSearch === "function" && typeof mobileSearchScreenOpen === "function" && mobileSearchScreenOpen()) {
+    closeMobileSearch();
+  }
   const kind = row.message_kind || row.chat_kind;
   const messageId = row.message_id || row.id;
   if (!kind || !messageId) return;
@@ -508,7 +562,11 @@ function applyPinRealtime(data) {
     const key = pinKey(data.message_kind, data.message_id);
     if (data.type === "message_pinned") pinsIdSet.add(key);
     if (data.type === "message_unpinned") pinsIdSet.delete(key);
-    if (pinsPanelOpen) openPinsPanel(pinsPage);
+    if (pinsUseMobileScreen()) {
+      if (mobilePinsScreenOpen() && typeof paintMobileSearchBody === "function") paintMobileSearchBody();
+    } else if (pinsPanelOpen) {
+      openPinsPanel(pinsPage);
+    }
   }
 }
 
@@ -517,4 +575,6 @@ function applyPinRealtime(data) {
   if (chatPins) chatPins.addEventListener("click", () => togglePinsPanel());
   const channelPins = document.getElementById("channel-pins-btn");
   if (channelPins) channelPins.addEventListener("click", () => togglePinsPanel());
+  const placePins = document.getElementById("mobile-place-pins");
+  if (placePins) placePins.addEventListener("click", () => togglePinsPanel());
 })();

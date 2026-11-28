@@ -78,15 +78,28 @@ function syncProfileBoardScale() {
   if (!scroll || !board) return;
   if (board.classList.contains("is-mini-profile-page")) {
     board.style.transform = "none";
+    board.style.left = "";
+    board.style.position = "";
     profileBoardScale = 1;
     if (fit) {
       fit.style.width = "";
       fit.style.height = "";
+      fit.style.overflow = "";
+      fit.style.marginLeft = "";
     }
     return;
   }
+  board.style.position = "";
+  board.style.left = "";
+  board.style.padding = "";
+  if (typeof applyProfileBoardDisplayGrid === "function") applyProfileBoardDisplayGrid(board);
+  else {
+    board.style.gridTemplateColumns = "";
+    board.style.width = "";
+  }
   const pad = profileBoardPad();
-  const designW = PROFILE_COLS * PROFILE_ROW_H + pad.x;
+  const cols = typeof profileBoardDisplayCols === "function" ? profileBoardDisplayCols() : PROFILE_COLS;
+  const designW = cols * PROFILE_ROW_H + pad.x;
   board.style.transform = "none";
   const designH = Math.max(board.offsetHeight, 1);
   const availW = Math.max(1, scroll.clientWidth);
@@ -96,6 +109,8 @@ function syncProfileBoardScale() {
   if (fit) {
     fit.style.width = Math.round(designW * profileBoardScale) + "px";
     fit.style.height = Math.round(designH * profileBoardScale) + "px";
+    fit.style.overflow = "";
+    fit.style.marginLeft = "";
   }
 }
 
@@ -6431,7 +6446,7 @@ function repaintProfileSteamTiles(force) {
     const tile = tiles.find(item => item && item.id === el.dataset.tileId);
     if (!tile || String(tile.type || "").indexOf("steam_") !== 0) return;
     const handle = el.querySelector(".profile-resize");
-    paintProfileTileContent(tile, el);
+    paintProfileTileContent(typeof profilePhonePaintTile === "function" ? profilePhonePaintTile(tile) : tile, el);
     if (handle) el.appendChild(handle);
   });
 }
@@ -6447,7 +6462,7 @@ function repaintProfileYoutubeTiles(force) {
     const tile = tiles.find(item => item && item.id === el.dataset.tileId);
     if (!tile || (tile.type !== "youtube_channel" && tile.type !== "youtube_video" && tile.type !== "youtube_uploads" && tile.type !== "youtube_live_now" && tile.type !== "youtube_playlists" && tile.type !== "youtube_liked" && tile.type !== "youtube_subscriptions" && tile.type !== "youtube_comments" && tile.type !== "youtube_live_chat" && tile.type !== "youtube_super_chat" && tile.type !== "youtube_memberships")) return;
     const handle = el.querySelector(".profile-resize");
-    paintProfileTileContent(tile, el);
+    paintProfileTileContent(typeof profilePhonePaintTile === "function" ? profilePhonePaintTile(tile) : tile, el);
     if (handle) el.appendChild(handle);
   });
 }
@@ -6480,6 +6495,9 @@ function renderProfileBoard() {
     syncProfileBoardScale();
     return;
   }
+  if (typeof hidePhoneMiniChrome === "function" && !(typeof miniProfileOpen !== "undefined" && miniProfileOpen)) {
+    hidePhoneMiniChrome();
+  }
   const tiles = (page && page.tiles) || [];
   tiles.forEach((tile) => {
     if (tile.type !== "banner") return;
@@ -6494,7 +6512,8 @@ function renderProfileBoard() {
       : "Nothing on this page yet.";
     board.appendChild(empty);
   }
-  profileTilesForPaint(tiles).forEach(({ tile }, stack) => {
+  tiles.forEach((tile) => {
+    if (!tile) return;
     if (tile.type === "details") tile.type = "local_time";
     if (tile.type === "countdown") {
       tile.type = "clock";
@@ -6521,12 +6540,17 @@ function renderProfileBoard() {
     const size = clampProfileTileSize(tile.type, tile.w, tile.h, tile.x, tile);
     tile.w = size.w;
     tile.h = size.h;
+  });
+  if (typeof profilePhoneBindTiles === "function") profilePhoneBindTiles(tiles);
+  if (typeof applyProfileBoardDisplayGrid === "function") applyProfileBoardDisplayGrid(board);
+  profileTilesForPaint(tiles).forEach(({ tile }, stack) => {
+    const face = typeof profilePhonePaintTile === "function" ? profilePhonePaintTile(tile) : tile;
     const el = document.createElement("div");
-    el.className = "profile-tile is-" + tile.type + (profileBoardIsEditing() ? " is-editing" : "") + (tile.allow_overlap ? " allows-overlap" : "");
+    el.className = "profile-tile is-" + tile.type + (profileBoardIsEditing() ? " is-editing" : "") + (tile.allow_overlap || (typeof profilePhonePaintOverlap === "function" && profilePhonePaintOverlap(tile)) ? " allows-overlap" : "");
     el.dataset.tileId = tile.id;
     el.style.zIndex = tile.type === "frame" ? String(stack + 1) : String(200 + stack);
-    applyProfileTileStyle(el, tile);
-    paintProfileTileContent(tile, el);
+    applyProfileTileStyle(el, face);
+    paintProfileTileContent(face, el);
     if (profileBoardIsEditing() && typeof bindProfileTileDrag === "function") {
       const handle = document.createElement("div");
       handle.className = "profile-resize";

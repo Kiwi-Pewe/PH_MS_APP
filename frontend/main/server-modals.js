@@ -5,6 +5,7 @@
 // Server modal: name-only, no member checklist (invites are separate).
 document.getElementById("create-server-btn").addEventListener("click", openServerModal);
 document.getElementById("server-modal-close").addEventListener("click", closeServerModal);
+document.getElementById("server-modal-cancel").addEventListener("click", closeServerModal);
 document.getElementById("server-modal-overlay").addEventListener("click", (e) => {
   if (e.target.id === "server-modal-overlay") closeServerModal();
 });
@@ -149,7 +150,8 @@ function openChannelModal(categoryId) {
   document.querySelectorAll('input[name="channel-type"]').forEach(radio => { radio.checked = false; });
   document.querySelectorAll("#channel-type-accordion .accordion-group").forEach(g => g.classList.remove("open"));
   updateChannelModalCreateState();
-  document.getElementById("channel-modal-overlay").style.display = "flex";
+  const overlay = document.getElementById("channel-modal-overlay");
+  overlay.style.display = "flex";
 }
 
 function closeChannelModal() {

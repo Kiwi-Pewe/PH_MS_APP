@@ -706,6 +706,19 @@ def ensure_party_icon_column():
             conn.rollback()
 
 
+def ensure_party_option_columns():
+    with engine.connect() as conn:
+        for column, coltype in (
+            ("friends_only", "BOOLEAN DEFAULT 1"),
+            ("allow_friends_of_friends", "BOOLEAN DEFAULT 0"),
+        ):
+            try:
+                conn.execute(text(f"ALTER TABLE parties ADD COLUMN {column} {coltype}"))
+                conn.commit()
+            except Exception:
+                conn.rollback()
+
+
 def ensure_conversation_mute_columns():
     with engine.connect() as conn:
         for table, column, coltype in (

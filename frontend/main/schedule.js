@@ -2,8 +2,27 @@ const SCHEDULE_HOUR_PX = 56;
 const SCHEDULE_DAYS = 3;
 
 let scheduleAnchor = null;
+let scheduleHalf = 0;
 let scheduleBlocks = [];
 let scheduleDrag = null;
+
+function scheduleIsPhone() {
+  return document.documentElement.classList.contains("oneira-phone");
+}
+
+function scheduleHourStart() {
+  if (!scheduleIsPhone()) return 0;
+  return scheduleHalf ? 12 : 0;
+}
+
+function scheduleHourCount() {
+  return scheduleIsPhone() ? 12 : 24;
+}
+
+function scheduleMinuteBounds() {
+  const start = scheduleHourStart() * 60;
+  return { start: start, end: start + scheduleHourCount() * 60 };
+}
 
 function scheduleZoneLabel() {
   const parts = new Intl.DateTimeFormat(undefined, { timeZoneName: "short" }).formatToParts(new Date());
@@ -60,6 +79,7 @@ function scheduleDaySub(day) {
 
 function scheduleVisibleDays() {
   const start = scheduleAnchor || scheduleToday();
+  if (scheduleIsPhone()) return [scheduleDayStart(start)];
   const days = [];
   for (let index = 0; index < SCHEDULE_DAYS; index += 1) days.push(scheduleAddDays(start, index));
   return days;
@@ -110,11 +130,14 @@ function removeScheduleBlock(blockId) {
 }
 
 function paintScheduleHours(sheet) {
-  for (let hour = 0; hour < 24; hour += 1) {
+  const hourStart = scheduleHourStart();
+  const hourCount = scheduleHourCount();
+  for (let index = 0; index < hourCount; index += 1) {
+    const hour = hourStart + index;
     const label = document.createElement("div");
     label.className = "schedule-hour-label";
     label.style.gridColumn = "1";
-    label.style.gridRow = String(hour + 1);
+    label.style.gridRow = String(index + 1);
     const when = new Date();
     when.setHours(hour, 0, 0, 0);
     label.textContent = when.toLocaleTimeString([], { hour: "numeric" });
@@ -131,10 +154,15 @@ function paintScheduleDays() {
     cell.className = "schedule-day-head" + (index % 2 ? " is-alt" : "");
     const title = document.createElement("div");
     title.className = "schedule-day-title";
-    title.textContent = scheduleDayTitle(day);
     const sub = document.createElement("div");
     sub.className = "schedule-day-sub";
-    sub.textContent = scheduleDaySub(day);
+    if (scheduleIsPhone()) {
+      title.textContent = scheduleHalf ? "Evening" : "Morning";
+      sub.textContent = scheduleDayTitle(day) + " · " + scheduleDaySub(day);
+    } else {
+      title.textContent = scheduleDayTitle(day);
+      sub.textContent = scheduleDaySub(day);
+    }
     cell.appendChild(title);
     cell.appendChild(sub);
     host.appendChild(cell);
@@ -149,28 +177,50 @@ function scheduleDayBlocks(day) {
   return scheduleBlocks.filter((block) => scheduleOverlaps(block, start, end));
 }
 
+function scheduleFillColumn(column, day) {
+  if (!column || !day) return;
+  column.querySelectorAll(".schedule-block, .schedule-now").forEach((node) => node.remove());
+  scheduleDayBlocks(day).forEach((block) => {
+    const el = scheduleBlockElement(block, day, column);
+    if (el) column.appendChild(el);
+  });
+  const bounds = scheduleMinuteBounds();
+  const nowMin = scheduleMinutes(new Date());
+  if (scheduleDayStart(day).getTime() !== scheduleToday().getTime()) return;
+  if (nowMin < bounds.start || nowMin > bounds.end) return;
+  const now = document.createElement("div");
+  now.className = "schedule-now";
+  now.style.top = scheduleMinuteTop(column, nowMin) + "px";
+  column.appendChild(now);
+}
+
 function paintScheduleBoard(sheet) {
   const days = scheduleVisibleDays();
-  const nowTop = (scheduleMinutes(new Date()) / 60) * SCHEDULE_HOUR_PX;
+  const hourStart = scheduleHourStart();
+  const hourCount = scheduleHourCount();
   days.forEach((day, index) => {
     const column = document.createElement("div");
     column.className = "schedule-day" + (index % 2 ? " is-alt" : "") + (index === days.length - 1 ? " is-end" : "");
     column.dataset.day = String(index);
     column.style.gridColumn = String(index + 3);
     column.style.gridRow = "1 / -1";
-    for (let hour = 0; hour < 24; hour += 1) {
+    for (let hour = hourStart; hour < hourStart + hourCount; hour += 1) {
       const slot = document.createElement("div");
       slot.className = "schedule-slot";
       slot.dataset.hour = String(hour);
       column.appendChild(slot);
     }
-    scheduleDayBlocks(day).forEach((block) => column.appendChild(scheduleBlockElement(block, day, column)));
-    const now = document.createElement("div");
-    now.className = "schedule-now";
-    now.style.top = nowTop + "px";
-    column.appendChild(now);
     sheet.appendChild(column);
+    scheduleFillColumn(column, day);
   });
+  if (scheduleIsPhone()) {
+    requestAnimationFrame(() => {
+      days.forEach((day, index) => {
+        const column = sheet.querySelector('.schedule-day[data-day="' + index + '"]');
+        if (column) scheduleFillColumn(column, day);
+      });
+    });
+  }
 }
 
 function scheduleSlot(column, hour) {
@@ -186,8 +236,12 @@ function scheduleSlotTop(column, hour) {
 function scheduleBlockElement(block, day, column) {
   const dayStart = scheduleDayStart(day).getTime();
   const dayEnd = scheduleAddDays(day, 1).getTime();
-  const start = Math.max(new Date(block.starts_at).getTime(), dayStart);
-  const end = Math.min(new Date(block.ends_at).getTime(), dayEnd);
+  const bounds = scheduleMinuteBounds();
+  const windowStart = dayStart + bounds.start * 60000;
+  const windowEnd = dayStart + bounds.end * 60000;
+  const start = Math.max(new Date(block.starts_at).getTime(), dayStart, windowStart);
+  const end = Math.min(new Date(block.ends_at).getTime(), dayEnd, windowEnd);
+  if (end <= start) return null;
   const topMin = (start - dayStart) / 60000;
   const heightMin = Math.max(30, (end - start) / 60000);
   const ratio = block.x_ratio == null ? 0.5 : Number(block.x_ratio);
@@ -278,9 +332,9 @@ function scheduleColumnHour(event, column) {
     const rect = slots[index].getBoundingClientRect();
     if (y >= rect.top && y < rect.bottom) return Number(slots[index].dataset.hour);
   }
-  if (!slots.length) return 0;
-  if (y < slots[0].getBoundingClientRect().top) return 0;
-  return 23;
+  if (!slots.length) return scheduleHourStart();
+  if (y < slots[0].getBoundingClientRect().top) return Number(slots[0].dataset.hour);
+  return Number(slots[slots.length - 1].dataset.hour);
 }
 
 function scheduleColumnRatio(event, column) {
@@ -291,9 +345,10 @@ function scheduleColumnRatio(event, column) {
 
 function scheduleColumnMinutes(event, column) {
   const slots = column.querySelectorAll(".schedule-slot");
-  if (!slots.length) return 0;
+  const bounds = scheduleMinuteBounds();
+  if (!slots.length) return bounds.start;
   const y = event.clientY;
-  if (y < slots[0].getBoundingClientRect().top) return 0;
+  if (y < slots[0].getBoundingClientRect().top) return bounds.start;
   let index = slots.length - 1;
   for (let i = 0; i < slots.length; i += 1) {
     const rect = slots[i].getBoundingClientRect();
@@ -304,28 +359,32 @@ function scheduleColumnMinutes(event, column) {
   }
   const rect = slots[index].getBoundingClientRect();
   const ratio = rect.height ? (y - rect.top) / rect.height : 0;
-  const snapped = Math.round((index * 60 + ratio * 60) / 30) * 30;
-  return Math.max(0, Math.min(24 * 60, snapped));
+  const hour = Number(slots[index].dataset.hour);
+  const snapped = Math.round((hour * 60 + ratio * 60) / 30) * 30;
+  return Math.max(bounds.start, Math.min(bounds.end, snapped));
 }
 
 function scheduleMinuteTop(column, minutes) {
-  const capped = Math.max(0, Math.min(24 * 60, minutes));
-  if (capped >= 24 * 60) {
-    const last = scheduleSlot(column, 23);
-    if (!last || !last.offsetHeight) return 24 * SCHEDULE_HOUR_PX;
+  const bounds = scheduleMinuteBounds();
+  const capped = Math.max(bounds.start, Math.min(bounds.end, minutes));
+  const lastHour = scheduleHourStart() + scheduleHourCount() - 1;
+  if (capped >= bounds.end) {
+    const last = scheduleSlot(column, lastHour);
+    if (!last || !last.offsetHeight) return scheduleHourCount() * SCHEDULE_HOUR_PX;
     return last.offsetTop + last.offsetHeight;
   }
   const hour = Math.floor(capped / 60);
   const part = capped - hour * 60;
   const slot = scheduleSlot(column, hour);
-  if (!slot || !slot.offsetHeight) return (capped / 60) * SCHEDULE_HOUR_PX;
+  if (!slot || !slot.offsetHeight) return ((capped - bounds.start) / 60) * SCHEDULE_HOUR_PX;
   return slot.offsetTop + (part / 60) * slot.offsetHeight;
 }
 
 function scheduleBlockMinutes(block, day) {
   const dayStart = scheduleDayStart(day).getTime();
-  const start = Math.max(new Date(block.starts_at).getTime(), dayStart);
-  const end = Math.min(new Date(block.ends_at).getTime(), scheduleAddDays(scheduleDayStart(day), 1).getTime());
+  const bounds = scheduleMinuteBounds();
+  const start = Math.max(new Date(block.starts_at).getTime(), dayStart, dayStart + bounds.start * 60000);
+  const end = Math.min(new Date(block.ends_at).getTime(), scheduleAddDays(scheduleDayStart(day), 1).getTime(), dayStart + bounds.end * 60000);
   return {
     start: Math.round((start - dayStart) / 60000),
     end: Math.round((end - dayStart) / 60000),
@@ -412,14 +471,16 @@ function beginScheduleResize(event, block, wrap, edge) {
   const move = (ev) => {
     if (!scheduleDrag || scheduleDrag.mode !== "resize" || scheduleDrag.pointer !== ev.pointerId) return;
     let next = scheduleColumnMinutes(ev, column);
+    const bounds = scheduleMinuteBounds();
     if (scheduleDrag.edge === "start") {
       if (next > scheduleDrag.endMin - 30) next = scheduleDrag.endMin - 30;
-      if (next < 0) next = 0;
+      if (next < bounds.start) next = bounds.start;
       scheduleDrag.startMin = next;
       schedulePaintLength(wrap, column, next, scheduleDrag.endMin);
       return;
     }
     if (next < scheduleDrag.startMin + 30) next = scheduleDrag.startMin + 30;
+    if (next > bounds.end) next = bounds.end;
     scheduleDrag.endMin = next;
     schedulePaintLength(wrap, column, scheduleDrag.startMin, next);
   };
@@ -522,10 +583,16 @@ function openScheduleCard(event, day, hour) {
 
 async function loadSchedule(channelId, keepScroll) {
   scheduleBlocks = [];
-  if (!scheduleAnchor) scheduleAnchor = scheduleToday();
+  if (!keepScroll && scheduleIsPhone()) {
+    const now = new Date();
+    scheduleAnchor = scheduleDayStart(now);
+    scheduleHalf = now.getHours() >= 12 ? 1 : 0;
+  } else if (!scheduleAnchor) {
+    scheduleAnchor = scheduleToday();
+  }
   closeScheduleCard();
   paintSchedule();
-  if (!keepScroll) scheduleScrollToNow();
+  if (!keepScroll && !scheduleIsPhone()) scheduleScrollToNow();
   const days = scheduleVisibleDays();
   const start = scheduleDayStart(days[0]).toISOString();
   const end = scheduleAddDays(days[days.length - 1], 1).toISOString();
@@ -590,7 +657,22 @@ async function deleteScheduleBlock(blockId) {
 }
 
 function shiftSchedule(step) {
-  scheduleAnchor = scheduleAddDays(scheduleAnchor || scheduleToday(), step);
+  if (scheduleIsPhone()) {
+    let half = Number(scheduleHalf) + step;
+    let day = scheduleDayStart(scheduleAnchor || scheduleToday());
+    while (half < 0) {
+      half += 2;
+      day = scheduleAddDays(day, -1);
+    }
+    while (half > 1) {
+      half -= 2;
+      day = scheduleAddDays(day, 1);
+    }
+    scheduleHalf = half;
+    scheduleAnchor = day;
+  } else {
+    scheduleAnchor = scheduleAddDays(scheduleAnchor || scheduleToday(), step);
+  }
   if (currentChannelId && currentChannelType === "scheduling") loadSchedule(currentChannelId, true);
 }
 

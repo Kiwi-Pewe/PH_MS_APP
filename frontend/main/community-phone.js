@@ -698,6 +698,8 @@ async function sendCommunityPhoneMessage(fromInput, textOnly, forcedContent) {
   } else if (stickerOnly) {
     if (typeof clearPendingReply === "function") clearPendingReply();
   }
+  if (!stickerOnly && typeof refreshComposerMentions === "function") refreshComposerMentions(input);
+  if (typeof hideMentionPicker === "function") hideMentionPicker();
 }
 
 const communityPhoneStart = document.getElementById("community-garter-start");

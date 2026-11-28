@@ -41,7 +41,7 @@ window.addEventListener("load", () => {
     })
     .catch(() => {
       const path = window.location.pathname || "";
-      const stay = path === "/main/app.html" || path === "/main/app" || path === "/" || path.endsWith("/login.html");
+      const stay = path.endsWith("/main/app.html") || path.endsWith("/main/app") || path === "/" || path.endsWith("/login.html");
       const next = !stay && path.charAt(0) === "/" ? path + window.location.search : "";
       window.location.href = "../login.html" + (next ? ("?redirect=" + encodeURIComponent(next)) : "");
     });
@@ -365,7 +365,7 @@ function connectSocket() {
     // them, so letting it reach them keeps that card correct with no
     // separate local-patch path.
     if (data.type === "forum_post_updated") {
-      patchForumCard(data.post_id, data.message_count, data.last_activity);
+      patchForumCard(data.post_id, data.message_count, data.last_activity, "last_reply" in data ? data.last_reply : undefined);
     }
 
     if (data.type === "forum_post_edited") {

@@ -104,24 +104,49 @@ function settingsRow(label, value, actionLabel, onClick, desc) {
   return row;
 }
 
-function settingsLinkRow(label, value, onClick) {
+function settingsLinkRow(label, value, onClick, desc) {
   const row = document.createElement("button");
   row.type = "button";
-  row.className = "settings-row settings-row-link";
-  const left = document.createElement("div");
-  left.className = "settings-row-label";
-  left.textContent = label;
+  row.className = "settings-row settings-row-link" + (desc ? " has-desc" : "");
+  if (desc) {
+    const copy = document.createElement("div");
+    copy.className = "settings-row-copy";
+    const title = document.createElement("div");
+    title.className = "settings-row-label";
+    title.textContent = label;
+    const body = document.createElement("div");
+    body.className = "settings-row-desc";
+    body.textContent = desc;
+    copy.appendChild(title);
+    copy.appendChild(body);
+    row.appendChild(copy);
+  } else {
+    const left = document.createElement("div");
+    left.className = "settings-row-label";
+    left.textContent = label;
+    row.appendChild(left);
+  }
   const mid = document.createElement("div");
   mid.className = "settings-row-value";
-  mid.textContent = value;
+  if (value) mid.textContent = value;
+  else mid.classList.add("is-empty");
   const chev = document.createElement("span");
   chev.className = "settings-row-chevron";
   chev.textContent = ">";
-  row.appendChild(left);
   row.appendChild(mid);
   row.appendChild(chev);
   row.addEventListener("click", onClick);
   return row;
+}
+
+function settingsCard() {
+  const el = document.createElement("div");
+  el.className = "settings-card";
+  return el;
+}
+
+function accountIsPhone() {
+  return document.documentElement.classList.contains("oneira-phone");
 }
 
 function openSettingsForm(title, fields, submitLabel, onSubmit) {
@@ -287,14 +312,9 @@ async function renderAccountSettings(pane, jumpChildId) {
   title.textContent = "Account";
   block.appendChild(title);
 
-  const infoWrap = document.createElement("div");
-  infoWrap.className = "settings-subblock";
-  infoWrap.id = settingsTargetId("account-info");
-  const infoTitle = document.createElement("h3");
-  infoTitle.className = "settings-subblock-title";
-  infoTitle.textContent = "Account Info";
-  infoWrap.appendChild(infoTitle);
-  infoWrap.appendChild(settingsRow("Username", info.username, "Edit", () => {
+  const phone = accountIsPhone();
+  const recoveryCopy = "Oneira will never ask or show your recovery code again. if you do not remember it, you can generate a new one here.";
+  const openUsername = () => {
     openSettingsForm("Change username", [
       { name: "value", label: "New username", value: info.username, maxlength: 32 },
       { name: "password", label: "Current password", type: "password", autocomplete: "current-password" }
@@ -304,7 +324,38 @@ async function renderAccountSettings(pane, jumpChildId) {
       applyLocalIdentity(data);
       jumpToSettings("account-info");
     });
-  }));
+  };
+  const openPassword = () => {
+    openSettingsForm("Change password", [
+      { name: "current_password", label: "Current password", type: "password", autocomplete: "current-password" },
+      { name: "new_password", label: "New password", type: "password", autocomplete: "new-password" }
+    ], "Save", async (values) => {
+      await postAccount("/account_password", { current_password: values.current_password, new_password: values.new_password });
+    });
+  };
+  const openRecovery = () => {
+    openSettingsForm("New recovery code", [
+      { name: "username", label: "Username", value: info.username || "", maxlength: 32 },
+      { name: "password", label: "Current password", type: "password", autocomplete: "current-password" }
+    ], "Show code", async (values) => {
+      const data = await postAccount("/account_recovery/rotate", { username: values.username, password: values.password });
+      openRecoveryCodeCard(data && data.recovery_code);
+    });
+  };
+  const openDevices = () => renderDeviceSettings(pane);
+  const deviceCountLabel = (info.device_count || 0) + ((info.device_count === 1) ? " device" : " devices");
+
+  const infoWrap = document.createElement("div");
+  infoWrap.className = "settings-subblock";
+  infoWrap.id = settingsTargetId("account-info");
+  const infoTitle = document.createElement("h3");
+  infoTitle.className = "settings-subblock-title";
+  infoTitle.textContent = "Account Info";
+  infoWrap.appendChild(infoTitle);
+  const infoCard = settingsCard();
+  if (phone) infoCard.appendChild(settingsLinkRow("Username", info.username, openUsername));
+  else infoCard.appendChild(settingsRow("Username", info.username, "Edit", openUsername));
+  infoWrap.appendChild(infoCard);
   block.appendChild(infoWrap);
 
   const sec = document.createElement("div");
@@ -314,24 +365,17 @@ async function renderAccountSettings(pane, jumpChildId) {
   secTitle.className = "settings-subblock-title";
   secTitle.textContent = "Password & Security";
   sec.appendChild(secTitle);
-  sec.appendChild(settingsRow("Password", "", "Edit", () => {
-    openSettingsForm("Change password", [
-      { name: "current_password", label: "Current password", type: "password", autocomplete: "current-password" },
-      { name: "new_password", label: "New password", type: "password", autocomplete: "new-password" }
-    ], "Save", async (values) => {
-      await postAccount("/account_password", { current_password: values.current_password, new_password: values.new_password });
-    });
-  }));
-  sec.appendChild(settingsRow("Recovery code", "", "New", () => {
-    openSettingsForm("New recovery code", [
-      { name: "username", label: "Username", value: info.username || "", maxlength: 32 },
-      { name: "password", label: "Current password", type: "password", autocomplete: "current-password" }
-    ], "Show code", async (values) => {
-      const data = await postAccount("/account_recovery/rotate", { username: values.username, password: values.password });
-      openRecoveryCodeCard(data && data.recovery_code);
-    });
-  }, "Oneira will never ask or show your recovery code again. if you do not remember it, you can generate a new one here."));
-  sec.appendChild(settingsLinkRow("Logged-in Devices", (info.device_count || 0) + ((info.device_count === 1) ? " device" : " devices"), () => renderDeviceSettings(pane)));
+  const secCard = settingsCard();
+  if (phone) {
+    secCard.appendChild(settingsLinkRow("Password", "", openPassword));
+    secCard.appendChild(settingsLinkRow("Recovery code", "", openRecovery, recoveryCopy));
+    secCard.appendChild(settingsLinkRow("Logged-in Devices", deviceCountLabel, openDevices));
+  } else {
+    secCard.appendChild(settingsRow("Password", "", "Edit", openPassword));
+    secCard.appendChild(settingsRow("Recovery code", "", "New", openRecovery, recoveryCopy));
+    secCard.appendChild(settingsLinkRow("Logged-in Devices", deviceCountLabel, openDevices));
+  }
+  sec.appendChild(secCard);
   block.appendChild(sec);
   pane.appendChild(block);
 
@@ -425,14 +469,18 @@ async function renderDeviceSettings(pane) {
     h.className = "settings-subblock-title";
     h.textContent = "Current Device";
     pane.appendChild(h);
-    current.forEach(d => pane.appendChild(deviceRow(d, false)));
+    const card = settingsCard();
+    current.forEach(d => card.appendChild(deviceRow(d, false)));
+    pane.appendChild(card);
   }
   if (others.length) {
     const h = document.createElement("h3");
     h.className = "settings-subblock-title";
     h.textContent = "Other Devices";
     pane.appendChild(h);
-    others.forEach(d => pane.appendChild(deviceRow(d, true)));
+    const card = settingsCard();
+    others.forEach(d => card.appendChild(deviceRow(d, true)));
+    pane.appendChild(card);
   }
 
   const all = document.createElement("div");
@@ -597,7 +645,7 @@ async function renderProfileSettings(pane, jumpChildId) {
   blurb.className = "settings-blurb";
   blurb.textContent = "This is what other people see. It does not change the username you log in with.";
   sub.appendChild(blurb);
-  sub.appendChild(settingsRow("Display Name", info.display_name || info.username, "Edit", () => {
+  const openDisplay = () => {
     openSettingsForm("Change display name", [
       { name: "value", label: "Display name", value: info.display_name || info.username, maxlength: 32 }
     ], "Save", async (values) => {
@@ -606,7 +654,11 @@ async function renderProfileSettings(pane, jumpChildId) {
       applyLocalIdentity(data);
       jumpToSettings("display-name");
     });
-  }));
+  };
+  const nameCard = settingsCard();
+  if (accountIsPhone()) nameCard.appendChild(settingsLinkRow("Display Name", info.display_name || info.username, openDisplay));
+  else nameCard.appendChild(settingsRow("Display Name", info.display_name || info.username, "Edit", openDisplay));
+  sub.appendChild(nameCard);
   block.appendChild(sub);
   pane.appendChild(block);
   if (jumpChildId) {

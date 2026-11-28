@@ -1,95 +1,226 @@
-// ==================================================================
-// parties.js - Party creation modal.
-// ==================================================================
-
-// Max 9 selectable since the creator is the 10th member (cap is 10
-// total). Re-fetches friends fresh each open, never cached.
-let selectedPartyMembers = new Set();
+let selectedPartyMembers = new Map();
+let partyCreatePeople = [];
 const MAX_PARTY_INVITES = 9;
 
 document.getElementById("create-party-btn").addEventListener("click", openPartyModal);
 document.getElementById("party-modal-close").addEventListener("click", closePartyModal);
+const partyModalCancel = document.getElementById("party-modal-cancel");
+if (partyModalCancel) partyModalCancel.addEventListener("click", closePartyModal);
 document.getElementById("party-modal-overlay").addEventListener("click", (e) => {
   if (e.target.id === "party-modal-overlay") closePartyModal();
 });
 document.getElementById("party-modal-create-btn").addEventListener("click", submitCreateParty);
+const partyModalSearch = document.getElementById("party-modal-search");
+if (partyModalSearch) {
+  partyModalSearch.addEventListener("input", () => paintPartyCreateResults());
+  partyModalSearch.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    addFirstPartyCreateMatch();
+  });
+}
+const partyModalFriendsOnly = document.getElementById("party-modal-friends-only");
+const partyModalFriendsOfFriends = document.getElementById("party-modal-friends-of-friends");
+if (partyModalFriendsOfFriends) {
+  partyModalFriendsOfFriends.addEventListener("change", () => loadPartyCreatePeople());
+}
 
-async function openPartyModal() {
-  selectedPartyMembers = new Set();
-  updatePartyModalCount();
-  document.getElementById("party-modal-overlay").style.display = "flex";
+function partyCreateFofOn() {
+  return !!(partyModalFriendsOfFriends && partyModalFriendsOfFriends.checked);
+}
 
-  const rows = document.getElementById("party-modal-friend-rows");
-  rows.innerHTML = "";
+function setPartyCreateError(text) {
+  const err = document.getElementById("party-modal-error");
+  if (!err) return;
+  err.hidden = !text;
+  err.textContent = text || "";
+}
 
+function partyCreatePersonName(person) {
+  return (person && (person.display_name || person.username)) || "";
+}
+
+async function loadPartyCreatePeople() {
   try {
-    const response = await fetch(`https://${serverAddress}/get_friends`, { credentials: "include" });
-    if (!response.ok) return;
-    const data = await response.json();
-    const allFriends = [...(data.online_friends || []), ...(data.offline_friends || [])];
-
-    document.getElementById("party-modal-empty-note").style.display = allFriends.length === 0 ? "block" : "none";
-
-    allFriends.forEach(friend => {
-      const row = document.createElement("div");
-      row.className = "friend-row";
-      row.innerHTML = `<div class="avatar-dot"></div><div class="who"></div><input type="checkbox">`;
-      if (typeof paintUserFace === "function") paintUserFace(row.querySelector(".avatar-dot"), friend, { name: friend.username, userId: friend.id });
-      else row.querySelector(".avatar-dot").textContent = avatarLetter(friend.username);
-      row.querySelector(".who").textContent = friend.username;
-      const checkbox = row.querySelector("input");
-      checkbox.addEventListener("change", () => togglePartyMember(friend.id, checkbox));
-      rows.appendChild(row);
-    });
+    const response = await fetch(
+      `https://${serverAddress}/party_create_people?friends_of_friends=${partyCreateFofOn() ? "true" : "false"}`,
+      { credentials: "include" }
+    );
+    const data = await response.json().catch(() => ({}));
+    partyCreatePeople = response.ok && Array.isArray(data.people) ? data.people : [];
   } catch (e) {
-    console.error("Failed to load friends for party creation:", e);
+    partyCreatePeople = [];
   }
+  const allowed = new Set(partyCreatePeople.map((person) => Number(person.id)));
+  Array.from(selectedPartyMembers.keys()).forEach((id) => {
+    if (!allowed.has(Number(id))) selectedPartyMembers.delete(id);
+  });
+  const empty = document.getElementById("party-modal-empty-note");
+  if (empty) empty.hidden = partyCreatePeople.length > 0;
+  paintPartyCreatePills();
+  paintPartyCreateResults();
 }
 
-function togglePartyMember(id, checkbox) {
-  if (checkbox.checked) {
-    if (selectedPartyMembers.size >= MAX_PARTY_INVITES) {
-      checkbox.checked = false;
-      return;
-    }
-    selectedPartyMembers.add(id);
-  } else {
-    selectedPartyMembers.delete(id);
-  }
-  updatePartyModalCount();
-}
-
-function updatePartyModalCount() {
-  document.getElementById("party-modal-count").textContent = `${selectedPartyMembers.size} / ${MAX_PARTY_INVITES} selected`;
-  const atCap = selectedPartyMembers.size >= MAX_PARTY_INVITES;
-  document.querySelectorAll("#party-modal-friend-rows input[type=checkbox]").forEach(box => {
-    if (!box.checked) box.disabled = atCap;
+function paintPartyCreatePills() {
+  const host = document.getElementById("party-modal-pills");
+  const count = document.getElementById("party-modal-count");
+  if (count) count.textContent = selectedPartyMembers.size + " / " + MAX_PARTY_INVITES + " selected";
+  if (!host) return;
+  host.replaceChildren();
+  selectedPartyMembers.forEach((person, id) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "party-modal-pill";
+    chip.title = "Remove";
+    const face = document.createElement("div");
+    face.className = "avatar-dot";
+    if (typeof paintUserFace === "function") paintUserFace(face, person, { name: partyCreatePersonName(person), userId: id });
+    else face.textContent = typeof avatarLetter === "function" ? avatarLetter(partyCreatePersonName(person)) : "?";
+    const label = document.createElement("span");
+    label.textContent = partyCreatePersonName(person);
+    const x = document.createElement("span");
+    x.className = "party-modal-pill-x";
+    x.textContent = "\u00d7";
+    chip.appendChild(face);
+    chip.appendChild(label);
+    chip.appendChild(x);
+    chip.addEventListener("click", () => {
+      selectedPartyMembers.delete(id);
+      paintPartyCreatePills();
+      paintPartyCreateResults();
+    });
+    host.appendChild(chip);
   });
 }
 
+function partyCreateMatches() {
+  const input = document.getElementById("party-modal-search");
+  const needle = ((input && input.value) || "").trim().toLowerCase();
+  if (!needle) return [];
+  return partyCreatePeople.filter((person) => {
+    if (selectedPartyMembers.has(Number(person.id))) return false;
+    const name = partyCreatePersonName(person).toLowerCase();
+    const username = String(person.username || "").toLowerCase();
+    return name.indexOf(needle) !== -1 || username.indexOf(needle) !== -1;
+  });
+}
+
+function paintPartyCreateResults() {
+  const host = document.getElementById("party-modal-results");
+  if (!host) return;
+  const hits = partyCreateMatches();
+  host.replaceChildren();
+  if (!hits.length) {
+    host.hidden = true;
+    return;
+  }
+  host.hidden = false;
+  hits.slice(0, 8).forEach((person) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "party-modal-hit";
+    const face = document.createElement("div");
+    face.className = "avatar-dot";
+    if (typeof paintUserFace === "function") paintUserFace(face, person, { name: partyCreatePersonName(person), userId: person.id });
+    else face.textContent = typeof avatarLetter === "function" ? avatarLetter(partyCreatePersonName(person)) : "?";
+    const name = document.createElement("span");
+    name.className = "party-modal-hit-name";
+    name.textContent = partyCreatePersonName(person);
+    btn.appendChild(face);
+    btn.appendChild(name);
+    btn.addEventListener("mousedown", (e) => e.preventDefault());
+    btn.addEventListener("click", () => addPartyCreateMember(person));
+    host.appendChild(btn);
+  });
+}
+
+function addPartyCreateMember(person) {
+  if (!person || person.id == null) return;
+  if (selectedPartyMembers.size >= MAX_PARTY_INVITES) {
+    setPartyCreateError("A party can have 9 other members.");
+    return;
+  }
+  selectedPartyMembers.set(Number(person.id), person);
+  const input = document.getElementById("party-modal-search");
+  if (input) input.value = "";
+  setPartyCreateError("");
+  paintPartyCreatePills();
+  paintPartyCreateResults();
+}
+
+function addFirstPartyCreateMatch() {
+  const hits = partyCreateMatches();
+  if (!hits.length) return;
+  addPartyCreateMember(hits[0]);
+}
+
+async function openPartyModal() {
+  selectedPartyMembers = new Map();
+  partyCreatePeople = [];
+  setPartyCreateError("");
+  const name = document.getElementById("party-modal-name");
+  if (name) name.value = "";
+  const search = document.getElementById("party-modal-search");
+  if (search) search.value = "";
+  if (partyModalFriendsOnly) partyModalFriendsOnly.checked = true;
+  if (partyModalFriendsOfFriends) {
+    partyModalFriendsOfFriends.checked = false;
+    partyModalFriendsOfFriends.disabled = false;
+  }
+  paintPartyCreatePills();
+  const results = document.getElementById("party-modal-results");
+  if (results) {
+    results.hidden = true;
+    results.replaceChildren();
+  }
+  const overlay = document.getElementById("party-modal-overlay");
+  if (overlay) overlay.hidden = false;
+  await loadPartyCreatePeople();
+  if (name) name.focus();
+}
+
 function closePartyModal() {
-  document.getElementById("party-modal-overlay").style.display = "none";
+  const overlay = document.getElementById("party-modal-overlay");
+  if (overlay) overlay.hidden = true;
+  const results = document.getElementById("party-modal-results");
+  if (results) results.hidden = true;
 }
 
 async function submitCreateParty() {
+  const nameInput = document.getElementById("party-modal-name");
+  const name = nameInput ? String(nameInput.value || "").trim() : "";
+  if (!name) {
+    setPartyCreateError("Enter a party name.");
+    if (nameInput) nameInput.focus();
+    return;
+  }
+  setPartyCreateError("");
+  const createBtn = document.getElementById("party-modal-create-btn");
+  if (createBtn) createBtn.disabled = true;
   try {
     const response = await fetch(`https://${serverAddress}/create_party`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify({
-        party_name: `${myUsername}'s Party`,
-        member_ids: Array.from(selectedPartyMembers)
+        party_name: name,
+        member_ids: Array.from(selectedPartyMembers.keys()).map(Number),
+        friends_only: !!(partyModalFriendsOnly && partyModalFriendsOnly.checked),
+        allow_friends_of_friends: partyCreateFofOn()
       })
     });
+    const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      console.error(`Failed to create party: ${response.status}`);
+      setPartyCreateError((typeof data.detail === "string" && data.detail) || "Could not create the party.");
+      if (createBtn) createBtn.disabled = false;
       return;
     }
   } catch (e) {
-    console.error("Failed to create party, network error:", e);
+    setPartyCreateError("Could not create the party.");
+    if (createBtn) createBtn.disabled = false;
     return;
   }
+  if (createBtn) createBtn.disabled = false;
   closePartyModal();
   loadConversations();
 }

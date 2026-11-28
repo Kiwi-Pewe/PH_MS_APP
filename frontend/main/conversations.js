@@ -322,16 +322,25 @@ function clearUnread(type, id) {
   renderConversationList();
 }
 
+function homeDmRailOpen() {
+  const rail = document.getElementById("dm-sidebar-view");
+  if (!rail) return false;
+  if (rail.style.display) return rail.style.display !== "none";
+  return window.getComputedStyle(rail).display !== "none";
+}
+
 function updateHomeBadge() {
   const badge = document.getElementById("home-unread-badge");
-  const total = conversationList.reduce((sum, c) => {
+  if (!badge) return;
+  let total = conversationList.reduce((sum, c) => {
     if (isConversationMuted(c.type, c.id)) return sum;
     if (c.type === "party") return sum + (c.mentions || 0);
     return sum + (c.unread || 0);
   }, 0);
-  const chatFocused = document.getElementById("view-chat").classList.contains("active") && openChatId !== null;
+  if (!homeDmRailOpen() && typeof pendingFriendCount === "number") total += pendingFriendCount;
+  const chatFocused = document.getElementById("view-chat") && document.getElementById("view-chat").classList.contains("active") && openChatId !== null;
   if (total > 0 && !chatFocused) {
-    badge.textContent = total;
+    badge.textContent = total > 9 ? "9+" : String(total);
     badge.style.display = "flex";
   } else {
     badge.style.display = "none";

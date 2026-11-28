@@ -504,19 +504,22 @@ function applyUserStatusLine(userId, status) {
   });
   document.querySelectorAll(".friend-row").forEach((row) => {
     if (String(row.dataset.userId) !== String(userId)) return;
-    const show = !row.closest("#offline-rows") && !!line;
-    let sub = row.querySelector(".friend-status");
-    if (!show) {
-      if (sub) sub.remove();
+    if (row.closest("#offline-rows")) {
+      if (typeof paintFriendStatusLine === "function") paintFriendStatusLine(row, "");
       return;
     }
-    if (!sub) {
-      const host = row.querySelector(".friend-text") || row;
-      sub = document.createElement("div");
-      sub.className = "friend-status";
-      host.appendChild(sub);
+    const caption = line || (typeof friendPresenceCaption === "function" ? friendPresenceCaption(row.dataset.presence) : "Online") || "Online";
+    if (typeof paintFriendStatusLine === "function") paintFriendStatusLine(row, caption);
+    else {
+      let sub = row.querySelector(".friend-status");
+      if (!sub) {
+        const host = row.querySelector(".friend-text") || row;
+        sub = document.createElement("div");
+        sub.className = "friend-status";
+        host.appendChild(sub);
+      }
+      sub.textContent = caption;
     }
-    sub.textContent = line;
   });
 }
 

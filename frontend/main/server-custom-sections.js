@@ -18,6 +18,7 @@ const SERVER_CUSTOM_HOST_IDS = {
 };
 
 function canOpenServerCustomSections() {
+  if (typeof oneiraIsPhone === "function" && oneiraIsPhone()) return false;
   return typeof canUpdateServer === "function" && canUpdateServer();
 }
 
@@ -453,6 +454,40 @@ function serverCustomBuiltinRows() {
   ];
 }
 
+function hideServerCustomPhoneNote() {
+  const notePage = document.getElementById("server-settings-custom-phone");
+  const customBtn = document.getElementById("server-settings-custom-open");
+  if (notePage) notePage.hidden = true;
+  if (customBtn) customBtn.classList.remove("active");
+}
+
+function showServerCustomPhoneNote() {
+  hideServerCustomSectionsChrome();
+  [
+    "server-settings-overview",
+    "server-settings-roles",
+    "server-settings-members",
+    "server-settings-invites",
+    "server-settings-bans",
+    "server-settings-discovery",
+    "server-settings-emojis",
+    "server-settings-stickers",
+    "server-settings-integrations",
+    "server-settings-audit",
+    "server-settings-custom"
+  ].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.hidden = true;
+  });
+  const notePage = document.getElementById("server-settings-custom-phone");
+  if (notePage) notePage.hidden = false;
+  document.querySelectorAll("#server-settings-nav .server-settings-nav-item[data-tab]").forEach((btn) => {
+    btn.classList.remove("active");
+  });
+  const customBtn = document.getElementById("server-settings-custom-open");
+  if (customBtn) customBtn.classList.add("active");
+}
+
 function hideServerCustomSectionsChrome() {
   isServerCustomSectionsOpen = false;
   restoreServerCustomHosts();
@@ -464,6 +499,7 @@ function hideServerCustomSectionsChrome() {
   if (palette) palette.hidden = true;
   if (pages) pages.hidden = true;
   if (page) page.hidden = true;
+  hideServerCustomPhoneNote();
   closeServerCustomCreate();
   if (typeof closeServerCustomSettings === "function") closeServerCustomSettings();
 }
@@ -481,6 +517,7 @@ function leaveServerCustomSections() {
 
 function enterServerCustomSections() {
   if (!currentServerId || !canOpenServerCustomSections()) return;
+  hideServerCustomPhoneNote();
   if (typeof closeContextMenu === "function") closeContextMenu();
   closeServerCustomCreate();
   serverCustomLastTab = "overview";

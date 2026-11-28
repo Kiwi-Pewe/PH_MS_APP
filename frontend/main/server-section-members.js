@@ -69,9 +69,10 @@ function serverSectionMembersDisplayName(member) {
 }
 
 function serverSectionMembersAppearsOnline(member) {
+  const raw = member && (member.status || member.presence);
   return typeof memberAppearsOnline === "function"
-    ? memberAppearsOnline(member.status)
-    : member.status === "online" || member.status === "away" || member.status === "dnd";
+    ? memberAppearsOnline(raw)
+    : raw === "online" || raw === "away" || raw === "dnd";
 }
 
 function serverSectionMembersByName(a, b) {
@@ -233,7 +234,6 @@ async function openServerMembersSection() {
   if (title) title.textContent = "Members";
   if (typeof setHeaderDescription === "function") setHeaderDescription("channel-header-desc", "");
   paintServerSectionMembersList();
-  if (serverSectionMembersSource().length) return;
   try {
     const response = await fetch(
       `https://${serverAddress}/get_server_members/${encodeURIComponent(currentServerId)}`,

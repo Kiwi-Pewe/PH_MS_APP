@@ -6,7 +6,7 @@ from app.database import get_db, SessionLocal
 from app.auth import get_current_user
 from app.r2 import delete_attachment
 from app.routers.realtime import server_broadcast, notify_user, notify_party
-from app.routers.mentions import clear_mentions
+from app.routers.mentions import clear_mentions, mention_role_map, mention_user_map
 from datetime import datetime, timedelta
 import json
 import asyncio
@@ -217,12 +217,36 @@ async def delete_message(target: Delete_message, database: Session = Depends(get
             "tombstone": False
         }
         await server_broadcast(server_id= server.id, payload= payload, database= database, exclude_user_id= current_user.id)
+        latest = (
+            database.query(Forum_messages)
+            .filter(Forum_messages.post_id == post.id)
+            .order_by(Forum_messages.id.desc())
+            .first()
+        )
+        last_reply = None
+        if latest:
+            from app.routers.roles import name_color_role_for_user, nicknames_for_users
+            from app.routers.profile import public_avatar
+            author = database.query(UserInfo).filter(UserInfo.id == latest.author_id).first()
+            last_reply = {
+                "author_id": latest.author_id,
+                "author_username": author.username if author else "",
+                "author_nickname": nicknames_for_users(database, server.id, [latest.author_id]).get(latest.author_id, ""),
+                "avatar": public_avatar(author) if author else None,
+                "name_role": name_color_role_for_user(database, server.id, latest.author_id),
+                "body": latest.content or "",
+                "created_at": str(latest.created_at) if latest.created_at else "",
+                "edited": bool(latest.edited),
+                "mention_users": mention_user_map(database, latest.content),
+                "mention_roles": mention_role_map(database, latest.content),
+            }
         await server_broadcast(server_id= server.id, payload= {
             "type": "forum_post_updated",
             "channel_id": post.channel_id,
             "post_id": post.id,
             "message_count": post.message_count,
-            "last_activity": str(post.last_activity_at)
+            "last_activity": str(post.last_activity_at),
+            "last_reply": last_reply,
         }, database= database)
         return {"id": message_id, "deleted": True}
 

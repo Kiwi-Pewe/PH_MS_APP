@@ -28,6 +28,8 @@ let miniProfileAnchor = null;
 let miniProfileAnchorRect = null;
 let miniProfileRolesExpanded = false;
 let miniProfileBoundDoc = false;
+let miniProfilePhoneOptionsOpen = false;
+let phoneMiniOwnLayout = null;
 
 function miniProfileServerId() {
   return currentServerId || null;
@@ -64,10 +66,18 @@ function closeMiniProfile() {
   miniProfileAnchor = null;
   miniProfileAnchorRect = null;
   miniProfileRolesExpanded = false;
+  miniProfilePhoneOptionsOpen = false;
+  phoneMiniOwnLayout = null;
   closeMiniProfileRolePicker();
+  if (phoneMiniPageOpen() && typeof miniProfileDataFromOpenProfile === "function") {
+    syncPhoneMiniChrome(miniProfileDataFromOpenProfile());
+  } else {
+    hidePhoneMiniChrome();
+  }
   const card = document.getElementById("mini-profile");
   if (card) {
     card.hidden = true;
+    card.classList.remove("is-phone-parked");
     card.style.visibility = "";
     card.innerHTML = "";
   }
@@ -80,7 +90,7 @@ function miniProfileClickOutside(e) {
   if (card && card.contains(e.target)) return;
   if (picker && picker.contains(e.target)) return;
   if (typeof activeMenuEl !== "undefined" && activeMenuEl && activeMenuEl.contains(e.target)) return;
-  if (e.target.closest && e.target.closest(".mini-sub-overlay, .settings-form-overlay, .profile-opt")) return;
+  if (e.target.closest && e.target.closest(".mini-sub-overlay, .settings-form-overlay, .profile-opt, .identity-overlay, #mini-profile-phone-handle, #mini-profile-phone-options")) return;
   closeMiniProfile();
 }
 
@@ -91,6 +101,10 @@ function miniProfileOnKey(e) {
     closeMiniProfileRolePicker();
     return;
   }
+  if (miniProfilePhoneOptionsOpen) {
+    setPhoneMiniOptionsOpen(false);
+    return;
+  }
   closeMiniProfile();
 }
 
@@ -99,6 +113,211 @@ function bindMiniProfileChrome() {
   miniProfileBoundDoc = true;
   document.addEventListener("mousedown", miniProfileClickOutside);
   document.addEventListener("keydown", miniProfileOnKey);
+}
+
+function miniProfilePhoneOwn(data) {
+  return typeof oneiraIsPhone === "function" && oneiraIsPhone() && !!(data && data.is_self);
+}
+
+function phoneMiniPageOpen() {
+  return typeof oneiraIsPhone === "function" && oneiraIsPhone()
+    && typeof profileIsOwn !== "undefined" && profileIsOwn
+    && typeof isProfileOpen !== "undefined" && isProfileOpen
+    && typeof isMiniProfilePageId === "function"
+    && isMiniProfilePageId(profileActivePageId);
+}
+
+function getPhoneMiniOwnLayout() {
+  if (typeof profileIsOwn !== "undefined" && profileIsOwn && (profileDraft || profileSavedLayout)) {
+    if (!profileDraft && typeof cloneProfileLayout === "function") {
+      profileDraft = cloneProfileLayout(profileSavedLayout);
+    }
+    return Promise.resolve(profileDraft || profileSavedLayout);
+  }
+  if (phoneMiniOwnLayout) return Promise.resolve(phoneMiniOwnLayout);
+  return (typeof profileApi === "function" ? profileApi("/profile_layout") : Promise.reject(new Error("Could not load profile.")))
+    .then((response) => {
+      if (!response.ok) throw new Error("Could not load profile.");
+      return response.json();
+    })
+    .then((data) => {
+      phoneMiniOwnLayout = typeof cloneProfileLayout === "function"
+        ? cloneProfileLayout(data.layout || { pages: [] })
+        : (data.layout || { pages: [] });
+      return phoneMiniOwnLayout;
+    });
+}
+
+function setPhoneMiniOwnLayout(layout) {
+  phoneMiniOwnLayout = layout || null;
+}
+
+function hidePhoneMiniChrome() {
+  const handle = document.getElementById("mini-profile-phone-handle");
+  if (handle) handle.hidden = true;
+  const options = document.getElementById("mini-profile-phone-options");
+  if (options) {
+    options.hidden = true;
+    options.innerHTML = "";
+  }
+}
+
+function ensurePhoneMiniHandle() {
+  let handle = document.getElementById("mini-profile-phone-handle");
+  if (handle) return handle;
+  handle = document.createElement("button");
+  handle.type = "button";
+  handle.id = "mini-profile-phone-handle";
+  handle.hidden = true;
+  handle.textContent = "Other Options";
+  handle.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setPhoneMiniOptionsOpen(!miniProfilePhoneOptionsOpen);
+  });
+  document.body.appendChild(handle);
+  return handle;
+}
+
+function ensurePhoneMiniOptions() {
+  let options = document.getElementById("mini-profile-phone-options");
+  if (options) return options;
+  options = document.createElement("div");
+  options.id = "mini-profile-phone-options";
+  options.hidden = true;
+  document.body.appendChild(options);
+  return options;
+}
+
+function paintPhoneMiniHandle() {
+  const handle = ensurePhoneMiniHandle();
+  handle.hidden = false;
+  handle.textContent = "Other Options";
+  handle.classList.toggle("is-open", miniProfilePhoneOptionsOpen);
+}
+
+function refreshPhoneMiniSurfaces() {
+  if (miniProfileData && typeof ownPresenceMode === "function") {
+    miniProfileData.presence = ownPresenceMode();
+  }
+  if (typeof refreshMiniProfileEditorCard === "function") refreshMiniProfileEditorCard();
+  if (miniProfileOpen && miniProfileData && typeof paintMiniProfile === "function") {
+    paintMiniProfile(miniProfileData);
+    positionMiniProfile(miniProfileAnchor);
+  }
+}
+
+function applyPhoneMiniPreview(fields) {
+  fields = fields || {};
+  const own = (typeof profileIsOwn !== "undefined" && profileIsOwn) || miniProfilePhoneOptionsOpen;
+  if (own && profileUser) {
+    if (fields.display_name != null) profileUser.display_name = fields.display_name;
+    if (fields.status != null) profileUser.status = fields.status;
+    if (fields.pronouns != null) profileUser.pronouns = fields.pronouns;
+  }
+  if (miniProfileData && miniProfileData.user) {
+    if (fields.display_name != null) miniProfileData.user.display_name = fields.display_name;
+    if (fields.status != null) miniProfileData.user.status = fields.status;
+    if (fields.pronouns != null) miniProfileData.user.pronouns = fields.pronouns;
+  }
+  if (miniProfileData) {
+    if (fields.show_status != null) miniProfileData.show_status = fields.show_status;
+    if (fields.show_pronouns != null) miniProfileData.show_pronouns = fields.show_pronouns;
+    if (fields.presence != null) miniProfileData.presence = fields.presence;
+  }
+  refreshPhoneMiniSurfaces();
+}
+
+function parkPhoneMiniCards(on) {
+  const popout = document.getElementById("mini-profile");
+  if (popout) popout.classList.toggle("is-phone-parked", !!on);
+  const pageCard = document.querySelector("#profile-board .mini-profile-card.is-page");
+  if (pageCard) pageCard.classList.toggle("is-phone-parked", !!on);
+}
+
+function phoneMiniSurfaceOpen() {
+  return !!(miniProfileOpen || phoneMiniPageOpen());
+}
+
+function setPhoneMiniOptionsOpen(open) {
+  miniProfilePhoneOptionsOpen = !!open;
+  parkPhoneMiniCards(miniProfilePhoneOptionsOpen);
+  const options = ensurePhoneMiniOptions();
+  if (!miniProfilePhoneOptionsOpen) {
+    options.hidden = true;
+    options.innerHTML = "";
+    paintPhoneMiniHandle();
+    refreshPhoneMiniSurfaces();
+    return;
+  }
+  getPhoneMiniOwnLayout().then((layout) => {
+    if (!miniProfilePhoneOptionsOpen || !phoneMiniSurfaceOpen()) return;
+    options.innerHTML = "";
+    options.appendChild(buildProfileOptionsPanel(layout, { liveSave: true }));
+    options.hidden = false;
+    paintPhoneMiniHandle();
+  }).catch((err) => {
+    miniProfilePhoneOptionsOpen = false;
+    parkPhoneMiniCards(false);
+    options.hidden = true;
+    paintPhoneMiniHandle();
+    window.alert((err && err.message) || "Could not load profile.");
+  });
+}
+
+function syncPhoneMiniChrome(data) {
+  if (!miniProfilePhoneOwn(data)) {
+    miniProfilePhoneOptionsOpen = false;
+    hidePhoneMiniChrome();
+    parkPhoneMiniCards(false);
+    return;
+  }
+  paintPhoneMiniHandle();
+  parkPhoneMiniCards(miniProfilePhoneOptionsOpen);
+  getPhoneMiniOwnLayout().catch(() => {});
+  if (miniProfilePhoneOptionsOpen) {
+    const options = ensurePhoneMiniOptions();
+    if (options.hidden || !options.firstChild) setPhoneMiniOptionsOpen(true);
+  }
+}
+
+async function refreshOpenMiniProfile() {
+  if (!miniProfileOpen || !miniProfileUserId) return;
+  const userId = miniProfileUserId;
+  try {
+    const data = await fetchMiniProfile(userId);
+    if (!miniProfileOpen || miniProfileUserId !== userId) return;
+    if (typeof placeCache !== "undefined") placeCache.mini[String(userId)] = data;
+    miniProfileData = data;
+    paintMiniProfile(data);
+    positionMiniProfile(miniProfileAnchor);
+  } catch (e) {}
+}
+
+async function savePhoneMiniStore(layout) {
+  const host = layout || await getPhoneMiniOwnLayout();
+  if (!host) throw new Error("Could not save profile.");
+  if (typeof stampOwnLocalTimeTimezone === "function") stampOwnLocalTimeTimezone(host);
+  if (typeof stampClockNamedTimezones === "function") stampClockNamedTimezones(host);
+  const cols = typeof PROFILE_COLS !== "undefined" ? PROFILE_COLS : 32;
+  const response = await profileApi("/profile_layout", {
+    method: "POST",
+    body: JSON.stringify(Object.assign({ grid_cols: cols }, host || { pages: [] }))
+  });
+  if (!response.ok) throw new Error("Could not save profile.");
+  const data = await response.json();
+  if (typeof profileIsOwn !== "undefined" && profileIsOwn && typeof applyProfilePayload === "function") {
+    applyProfilePayload(data);
+  } else {
+    setPhoneMiniOwnLayout(typeof cloneProfileLayout === "function"
+      ? cloneProfileLayout(data.layout || host)
+      : (data.layout || host));
+  }
+  if (miniProfileData) {
+    const store = typeof miniProfileStore === "function" ? miniProfileStore(data.layout || host) : {};
+    miniProfileData.show_status = store.show_status !== false;
+    miniProfileData.show_pronouns = store.show_pronouns !== false;
+  }
 }
 
 function snapshotRect(rect) {
@@ -259,6 +478,7 @@ function openMiniProfileMenu(btn, data) {
 }
 
 async function openOwnProfilePageEdit() {
+  if (typeof profilePhoneNoEdit === "function" && profilePhoneNoEdit()) return;
   closeMiniProfile();
   if (!isProfileOpen || !profileIsOwn) {
     if (typeof openUserProfile === "function") await openUserProfile(myUserId);
@@ -269,6 +489,7 @@ async function openOwnProfilePageEdit() {
 }
 
 async function openOwnMiniProfileEdit() {
+  if (typeof profilePhoneNoEdit === "function" && profilePhoneNoEdit()) return;
   closeMiniProfile();
   if (!isProfileOpen || !profileIsOwn) {
     if (typeof openUserProfile === "function") await openUserProfile(myUserId);
@@ -280,6 +501,7 @@ function paintMiniProfile(data) {
   const card = document.getElementById("mini-profile");
   if (!card) return;
   paintMiniProfileInto(card, data, { page: false });
+  syncPhoneMiniChrome(data);
 }
 
 function paintMiniProfileHighest(card, data) {
@@ -337,14 +559,25 @@ function paintMiniProfileRolesOnly(data) {
   }
 }
 
-function bindMiniProfileEditTarget(el, type, editing) {
-  if (!editing || !el) return;
-  el.classList.add("is-mini-edit");
+function bindMiniProfileEditTarget(el, type, editing, data) {
+  if (!el) return;
+  const phoneOwn = miniProfilePhoneOwn(data) && (type === "avatar" || type === "banner");
+  if (!editing && !phoneOwn) return;
+  if (editing) el.classList.add("is-mini-edit");
+  if (phoneOwn) el.classList.add("is-phone-edit");
   el.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
     if (type === "display_name") {
       focusProfileOptionsName();
+      return;
+    }
+    if (phoneOwn && typeof editMiniProfileMedia === "function") {
+      const ident = (data && data.identity) || {};
+      editMiniProfileMedia(type, {
+        saveNow: true,
+        current: ident[type] || null
+      });
       return;
     }
     if (typeof editMiniProfileMedia === "function") editMiniProfileMedia(type);
@@ -393,7 +626,9 @@ function paintProfileOptionsPresence() {
 
 async function commitProfileOptionsName(input) {
   const nextName = String((input && input.value) || "").trim();
-  const currentName = typeof profileOwnerName === "function" ? profileOwnerName() : "";
+  const currentName = miniProfilePhoneOptionsOpen
+    ? (phoneMiniOwnUser().display_name || phoneMiniOwnUser().username || "")
+    : (typeof profileOwnerName === "function" ? profileOwnerName() : "");
   if (!nextName || nextName === currentName) {
     if (input) input.value = currentName;
     return;
@@ -406,12 +641,12 @@ async function commitProfileOptionsName(input) {
   try {
     if (typeof postAccount !== "function") throw new Error("Could not save.");
     const data = await postAccount("/account_display_name", { value: nextName });
-    if (profileUser) {
+    if (profileUser && typeof profileIsOwn !== "undefined" && profileIsOwn) {
       profileUser.display_name = data.display_name || nextName;
       if (Array.isArray(data.aliases)) profileUser.aliases = data.aliases;
     }
     if (typeof applyLocalIdentity === "function") applyLocalIdentity(data);
-    if (typeof refreshMiniProfileEditorCard === "function") refreshMiniProfileEditorCard();
+    applyPhoneMiniPreview({ display_name: data.display_name || nextName });
   } catch (e) {
     window.alert(e.message || "Could not save.");
     if (input) input.value = currentName;
@@ -427,18 +662,26 @@ async function commitProfileOptionsIdentity() {
     if (typeof saveProfileIdentity === "function") {
       await saveProfileIdentity({ status: status, pronouns: pronouns });
     }
-    if (profileUser) {
-      profileUser.status = status;
-      profileUser.pronouns = pronouns;
-    }
-    if (typeof refreshMiniProfileEditorCard === "function") refreshMiniProfileEditorCard();
+    applyPhoneMiniPreview({ status: status, pronouns: pronouns });
   } catch (e) {
     window.alert(e.message || "Could not save.");
   }
 }
 
-function buildProfileOptionsPanel() {
-  const store = typeof miniProfileStore === "function" ? miniProfileStore() : {};
+function phoneMiniOwnUser() {
+  if (miniProfileData && miniProfileData.is_self && miniProfileData.user) return miniProfileData.user;
+  if (typeof profileIsOwn !== "undefined" && profileIsOwn && profileUser) return profileUser;
+  return {
+    display_name: (typeof myDisplayName !== "undefined" && myDisplayName) || (typeof myUsername !== "undefined" && myUsername) || "",
+    status: "",
+    pronouns: ""
+  };
+}
+
+function buildProfileOptionsPanel(layout, opts) {
+  const store = typeof miniProfileStore === "function" ? miniProfileStore(layout) : {};
+  const liveSave = !!(opts && opts.liveSave);
+  const ownUser = liveSave ? phoneMiniOwnUser() : null;
   const panel = document.createElement("div");
   panel.className = "profile-options-panel";
   const title = document.createElement("div");
@@ -451,10 +694,11 @@ function buildProfileOptionsPanel() {
   nameInput.type = "text";
   nameInput.id = "profile-options-name";
   nameInput.maxLength = 32;
-  nameInput.value = typeof profileOwnerName === "function" ? profileOwnerName() : "";
+  nameInput.value = ownUser
+    ? (ownUser.display_name || ownUser.username || "")
+    : (typeof profileOwnerName === "function" ? profileOwnerName() : "");
   nameInput.addEventListener("input", () => {
-    if (profileUser) profileUser.display_name = nameInput.value;
-    if (typeof refreshMiniProfileEditorCard === "function") refreshMiniProfileEditorCard();
+    applyPhoneMiniPreview({ display_name: nameInput.value });
   });
   nameInput.addEventListener("blur", () => commitProfileOptionsName(nameInput));
   body.appendChild(profileOptionsField("Display name", nameInput));
@@ -463,19 +707,27 @@ function buildProfileOptionsPanel() {
   statusInput.type = "text";
   statusInput.id = "profile-options-status";
   statusInput.maxLength = 80;
-  statusInput.value = typeof profileOwnerStatus === "function" ? profileOwnerStatus() : "";
+  statusInput.value = ownUser
+    ? (ownUser.status || "")
+    : (typeof profileOwnerStatus === "function" ? profileOwnerStatus() : "");
   const statusLabel = profileOptionsField("Status", statusInput);
   const showStatus = store.show_status !== false;
   const statusBlock = profileOptionsToggleBlock("Show status", showStatus, statusLabel);
   const statusToggle = statusBlock.querySelector("input[type=\"checkbox\"]");
   statusInput.addEventListener("input", () => {
-    if (profileUser) profileUser.status = statusInput.value;
-    if (typeof refreshMiniProfileEditorCard === "function") refreshMiniProfileEditorCard();
+    applyPhoneMiniPreview({ status: statusInput.value });
   });
   statusInput.addEventListener("blur", () => commitProfileOptionsIdentity());
   if (statusToggle) {
     statusToggle.addEventListener("change", () => {
       store.show_status = !!statusToggle.checked;
+      if (liveSave) {
+        applyPhoneMiniPreview({ show_status: store.show_status });
+        savePhoneMiniStore(layout).catch((err) => {
+          window.alert((err && err.message) || "Could not save profile.");
+        });
+        return;
+      }
       if (typeof markProfileDirty === "function") markProfileDirty();
       if (typeof refreshMiniProfileEditorCard === "function") refreshMiniProfileEditorCard();
     });
@@ -486,19 +738,27 @@ function buildProfileOptionsPanel() {
   pronounsInput.type = "text";
   pronounsInput.id = "profile-options-pronouns";
   pronounsInput.maxLength = 32;
-  pronounsInput.value = typeof profileOwnerPronouns === "function" ? profileOwnerPronouns() : "";
+  pronounsInput.value = ownUser
+    ? (ownUser.pronouns || "")
+    : (typeof profileOwnerPronouns === "function" ? profileOwnerPronouns() : "");
   const pronounsLabel = profileOptionsField("Pronouns", pronounsInput);
   const showPronouns = store.show_pronouns !== false;
   const pronounsBlock = profileOptionsToggleBlock("Show pronouns", showPronouns, pronounsLabel);
   const pronounsToggle = pronounsBlock.querySelector("input[type=\"checkbox\"]");
   pronounsInput.addEventListener("input", () => {
-    if (profileUser) profileUser.pronouns = pronounsInput.value;
-    if (typeof refreshMiniProfileEditorCard === "function") refreshMiniProfileEditorCard();
+    applyPhoneMiniPreview({ pronouns: pronounsInput.value });
   });
   pronounsInput.addEventListener("blur", () => commitProfileOptionsIdentity());
   if (pronounsToggle) {
     pronounsToggle.addEventListener("change", () => {
       store.show_pronouns = !!pronounsToggle.checked;
+      if (liveSave) {
+        applyPhoneMiniPreview({ show_pronouns: store.show_pronouns });
+        savePhoneMiniStore(layout).catch((err) => {
+          window.alert((err && err.message) || "Could not save profile.");
+        });
+        return;
+      }
       if (typeof markProfileDirty === "function") markProfileDirty();
       if (typeof refreshMiniProfileEditorCard === "function") refreshMiniProfileEditorCard();
     });
@@ -631,7 +891,7 @@ function paintMiniProfileInto(card, data, opts) {
   const bannerMedia = ident.banner || (editing && typeof getIdentityMedia === "function" ? getIdentityMedia("banner") : null);
   if (typeof paintIdentityMedia === "function") paintIdentityMedia(banner, bannerMedia, { border: false, attention: "profile", attentionHost: banner });
   if (typeof applyIdentityBorder === "function") applyIdentityBorder(banner, bannerMedia);
-  bindMiniProfileEditTarget(banner, "banner", editing);
+  bindMiniProfileEditTarget(banner, "banner", editing, data);
   card.appendChild(banner);
 
   const identity = document.createElement("div");
@@ -650,7 +910,7 @@ function paintMiniProfileInto(card, data, opts) {
   const pip = document.createElement("div");
   pip.className = "status-dot status-" + presence;
   avatar.appendChild(pip);
-  bindMiniProfileEditTarget(avatar, "avatar", editing);
+  bindMiniProfileEditTarget(avatar, "avatar", editing, data);
   face.appendChild(avatar);
 
   const side = document.createElement("div");
@@ -727,24 +987,34 @@ function paintMiniProfileInto(card, data, opts) {
     card.appendChild(buildMiniProfileRoles(data));
   }
 
-  if (page) return;
+  if (page) {
+    syncPhoneMiniChrome(data);
+    return;
+  }
 
   card.appendChild(miniProfileSectionSplit());
   const footer = document.createElement("div");
   footer.className = "mini-profile-footer";
   if (data.is_self) {
-    const edit = document.createElement("button");
-    edit.type = "button";
-    edit.className = "pill-btn mini-profile-edit-btn";
-    edit.textContent = "Edit Profile";
-    edit.addEventListener("click", () => openOwnProfilePageEdit());
-    const editMini = document.createElement("button");
-    editMini.type = "button";
-    editMini.className = "ghost-btn mini-profile-edit-btn";
-    editMini.textContent = "Edit Mini Profile";
-    editMini.addEventListener("click", () => openOwnMiniProfileEdit());
-    footer.appendChild(edit);
-    footer.appendChild(editMini);
+    if (typeof profilePhoneNoEdit === "function" && profilePhoneNoEdit()) {
+      const blocked = document.createElement("div");
+      blocked.className = "mini-profile-mobile-edit-note";
+      blocked.textContent = "Mobile edit mode is currently not available.";
+      footer.appendChild(blocked);
+    } else {
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "pill-btn mini-profile-edit-btn";
+      edit.textContent = "Edit Profile";
+      edit.addEventListener("click", () => openOwnProfilePageEdit());
+      const editMini = document.createElement("button");
+      editMini.type = "button";
+      editMini.className = "ghost-btn mini-profile-edit-btn";
+      editMini.textContent = "Edit Mini Profile";
+      editMini.addEventListener("click", () => openOwnMiniProfileEdit());
+      footer.appendChild(edit);
+      footer.appendChild(editMini);
+    }
   } else {
     const label = document.createElement("div");
     label.className = "mini-profile-section-label";
@@ -761,6 +1031,7 @@ function paintMiniProfileInto(card, data, opts) {
     footer.appendChild(note);
   }
   card.appendChild(footer);
+  syncPhoneMiniChrome(data);
 }
 
 function miniWidgetTiles(data) {

@@ -271,6 +271,8 @@ async function submitCreateForumPost() {
     tags: post.tags || [],
     message_count: post.message_count,
     last_activity: post.last_activity,
+    created_at: post.created_at,
+    last_reply: null,
     author_id: myUserId,
     author_username: myUsername,
     author_nickname: typeof myServerNickname === "function" ? myServerNickname() : "",
@@ -310,21 +312,45 @@ function buildForumPostCard(post) {
 
   const face = document.createElement("div");
   face.className = "forum-post-avatar";
-  if (typeof paintUserFace === "function") {
-    paintUserFace(face, { avatar: post.avatar, username: post.author_username }, {
-      name: post.author_username || "?",
-      userId: post.author_id,
-    });
-  } else {
-    face.textContent = typeof avatarLetter === "function" ? avatarLetter(post.author_username || "?") : "?";
-  }
-  if (typeof bindMiniProfileTarget === "function") bindMiniProfileTarget(face, post.author_id);
+  paintForumCardFace(face, post);
+  const name = document.createElement("span");
+  name.className = "forum-post-name";
+  name.textContent = post.author_nickname || post.author_username || "Unknown";
+  if (typeof applyServerNameColor === "function") applyServerNameColor(name, post.author_id, post.name_role || post.nameRole);
+  if (typeof bindMiniProfileTarget === "function") bindMiniProfileTarget(name, post.author_id);
+  const time = document.createElement("span");
+  time.className = "forum-post-time";
+  const menuBtn = document.createElement("button");
+  menuBtn.className = "announce-post-menu-btn";
+  menuBtn.title = "More";
+  menuBtn.innerHTML = "&#8942;";
+  menuBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    showForumPostContextMenu(e, post);
+  });
+  const header = document.createElement("div");
+  header.className = "forum-post-msg-header";
+  header.appendChild(name);
+  header.appendChild(time);
 
   const tags = document.createElement("div");
   tags.className = "forum-post-tags";
-
   const content = document.createElement("div");
   content.className = "forum-post-content";
+  const headMain = document.createElement("div");
+  headMain.className = "forum-post-head-main";
+  headMain.appendChild(header);
+  headMain.appendChild(content);
+  headMain.appendChild(tags);
+
+  const head = document.createElement("div");
+  head.className = "forum-post-head";
+  head.appendChild(face);
+  head.appendChild(headMain);
+  head.appendChild(menuBtn);
+
+  const mid = document.createElement("div");
+  mid.className = "forum-post-mid";
 
   const meta = document.createElement("div");
   meta.className = "forum-post-meta";
@@ -343,37 +369,30 @@ function buildForumPostCard(post) {
   const count = document.createElement("span");
   count.className = "forum-post-count";
   count.textContent = `${post.message_count || 0} messages`;
-  // Clock time of the last message, not "3h ago" - Kiwi's call for the
-  // baseline pass, which is why formatClusterTime is reused unchanged.
   const activity = document.createElement("span");
   activity.className = "forum-post-activity";
   activity.textContent = formatClusterTime(parseUtcTimestamp(post.last_activity));
   meta.appendChild(reactionsHost);
   meta.appendChild(count);
   meta.appendChild(activity);
+  const foot = document.createElement("div");
+  foot.className = "forum-post-foot";
+  foot.appendChild(meta);
 
-  // Registered so a live broadcast can retext this card in place, without
-  // searching the DOM and without touching its position. Not cleared on
-  // channel switch - same reasoning as commentThreadElements: a rebuilt
-  // card overwrites its own entry, and entries for cards no longer on
-  // screen are dead weight rather than a correctness risk.
   forumCardElements[post.id] = { tagsEl: tags, countEl: count, activityEl: activity, reactionsEl: reactionsHost };
 
   card.addEventListener("click", (e) => {
     if (editingForumPostId === post.id) return;
-    if (e.target.closest(".announce-post-menu-btn, .forum-post-reactions, .forum-post-avatar, .md-explicit-media:not(.is-open)")) return;
+    if (e.target.closest(".announce-post-menu-btn, .forum-post-reactions, .forum-post-avatar, .forum-post-name, .md-explicit-media:not(.is-open)")) return;
     openForumPost(post);
   });
   card.addEventListener("contextmenu", (e) => showForumPostContextMenu(e, post));
 
-  const main = document.createElement("div");
-  main.className = "forum-post-main";
-  main.appendChild(tags);
-  main.appendChild(content);
-  main.appendChild(meta);
-  card.appendChild(face);
-  card.appendChild(main);
+  card.appendChild(head);
+  card.appendChild(mid);
+  card.appendChild(foot);
   fillForumPostContent(card, post);
+  fillForumPostLatest(card, post);
   fillForumPostFlags(card, post);
   return card;
 }
@@ -394,8 +413,10 @@ function clearOpenForumPostState() {
   openForumPostSticky = false;
   openForumPostAuthorId = null;
   openForumPostAuthorUsername = null;
+  openForumPostAuthorNickname = null;
   openForumPostAvatar = null;
   openForumPostNameRole = null;
+  openForumPostCreatedAt = null;
   openForumPostTags = [];
   openForumPostReactions = [];
 }
@@ -417,10 +438,12 @@ function applyOpenForumPostState(post) {
   if (post.sticky != null) openForumPostSticky = !!post.sticky;
   if (post.author_id != null) openForumPostAuthorId = post.author_id;
   if (post.author_username != null) openForumPostAuthorUsername = post.author_username;
+  if (post.author_nickname !== undefined) openForumPostAuthorNickname = post.author_nickname || "";
   if (post.avatar !== undefined) openForumPostAvatar = post.avatar || null;
   if (post.name_role !== undefined || post.nameRole !== undefined) {
     openForumPostNameRole = post.name_role || post.nameRole || null;
   }
+  if (post.created_at !== undefined) openForumPostCreatedAt = post.created_at || "";
   if (post.tags) openForumPostTags = Array.isArray(post.tags) ? post.tags.slice() : [];
   if (post.reactions) openForumPostReactions = applyReactionMe(post.reactions || []);
 }
@@ -438,8 +461,10 @@ function openForumPostSnapshot() {
     sticky: openForumPostSticky,
     author_id: openForumPostAuthorId,
     author_username: openForumPostAuthorUsername,
+    author_nickname: openForumPostAuthorNickname,
     avatar: openForumPostAvatar,
     name_role: openForumPostNameRole,
+    created_at: openForumPostCreatedAt,
     tags: openForumPostTags,
     reactions: openForumPostReactions,
   };
@@ -466,46 +491,26 @@ function paintForumThreadOpener() {
   card.className = "forum-thread-opener-card";
 
   const face = document.createElement("div");
-  face.className = "forum-thread-opener-avatar";
-  if (typeof paintUserFace === "function") {
-    paintUserFace(face, { avatar: post.avatar, username: post.author_username }, {
-      name: post.author_username || "?",
-      userId: post.author_id,
-    });
-  } else {
-    face.textContent = typeof avatarLetter === "function" ? avatarLetter(post.author_username || "?") : "?";
-  }
-  if (typeof bindMiniProfileTarget === "function") bindMiniProfileTarget(face, post.author_id);
+  face.className = "forum-post-avatar";
+  paintForumCardFace(face, post);
 
-  const main = document.createElement("div");
-  main.className = "forum-thread-opener-main";
-
-  const flags = document.createElement("div");
-  flags.className = "forum-thread-opener-tags";
-  if (post.sticky) {
-    const flag = document.createElement("span");
-    flag.className = "forum-flag";
-    flag.textContent = "Sticky";
-    flags.appendChild(flag);
-  }
-  if (post.locked) {
-    const flag = document.createElement("span");
-    flag.className = "forum-flag";
-    flag.textContent = "Locked";
-    flags.appendChild(flag);
-  }
-  (post.tags || []).forEach((tag) => {
-    const chip = document.createElement("span");
-    chip.className = "forum-post-tag-chip";
-    chip.textContent = ((tag.emoji || "") + " " + (tag.name || "")).trim();
-    flags.appendChild(chip);
-  });
-  if (flags.childNodes.length) main.appendChild(flags);
+  const name = document.createElement("span");
+  name.className = "forum-post-name";
+  name.textContent = post.author_nickname || post.author_username || "Unknown";
+  if (typeof applyServerNameColor === "function") applyServerNameColor(name, post.author_id, post.name_role || post.nameRole);
+  if (typeof bindMiniProfileTarget === "function") bindMiniProfileTarget(name, post.author_id);
+  const time = document.createElement("span");
+  time.className = "forum-post-time";
+  time.textContent = formatClusterTime(parseUtcTimestamp(post.created_at));
+  const header = document.createElement("div");
+  header.className = "forum-post-msg-header";
+  header.appendChild(name);
+  header.appendChild(time);
 
   const titleRow = document.createElement("div");
-  titleRow.className = "forum-thread-opener-title-row";
+  titleRow.className = "forum-post-title-row";
   const title = document.createElement("div");
-  title.className = "forum-thread-opener-title";
+  title.className = "forum-post-title";
   title.textContent = post.title || "";
   titleRow.appendChild(title);
   if (post.edited) {
@@ -514,27 +519,6 @@ function paintForumThreadOpener() {
     tag.textContent = "edited";
     titleRow.appendChild(tag);
   }
-  const menuBtn = document.createElement("button");
-  menuBtn.type = "button";
-  menuBtn.className = "announce-post-menu-btn";
-  menuBtn.title = "More";
-  menuBtn.innerHTML = "&#8942;";
-  menuBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const live = currentForumPosts.find((p) => Number(p.id) === Number(post.id)) || post;
-    showForumPostContextMenu(e, live);
-  });
-  titleRow.appendChild(menuBtn);
-  main.appendChild(titleRow);
-
-  const author = document.createElement("div");
-  author.className = "forum-thread-opener-author";
-  author.textContent = post.author_username || "Unknown";
-  if (typeof applyServerNameColor === "function") {
-    applyServerNameColor(author, post.author_id, post.name_role);
-  }
-  if (typeof bindMiniProfileTarget === "function") bindMiniProfileTarget(author, post.author_id);
-  main.appendChild(author);
 
   const body = document.createElement("div");
   body.className = "forum-thread-opener-body";
@@ -543,6 +527,13 @@ function paintForumThreadOpener() {
   } else {
     body.textContent = post.body || "";
   }
+
+  const tags = document.createElement("div");
+  tags.className = "forum-post-tags";
+  const main = document.createElement("div");
+  main.className = "forum-thread-opener-main";
+  main.appendChild(header);
+  main.appendChild(titleRow);
   main.appendChild(body);
   if (post.body) {
     if (typeof attachLinkEmbedsIfNeeded === "function") attachLinkEmbedsIfNeeded(body, post.body);
@@ -550,6 +541,7 @@ function paintForumThreadOpener() {
   }
   const media = typeof buildPostMedia === "function" ? buildPostMedia(post.attachment) : null;
   if (media) main.appendChild(media);
+  main.appendChild(tags);
 
   const meta = document.createElement("div");
   meta.className = "forum-thread-opener-meta";
@@ -569,9 +561,22 @@ function paintForumThreadOpener() {
   meta.appendChild(reactionsHost);
   main.appendChild(meta);
 
+  const menuBtn = document.createElement("button");
+  menuBtn.type = "button";
+  menuBtn.className = "announce-post-menu-btn";
+  menuBtn.title = "More";
+  menuBtn.innerHTML = "&#8942;";
+  menuBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const live = currentForumPosts.find((p) => Number(p.id) === Number(post.id)) || post;
+    showForumPostContextMenu(e, live);
+  });
+
   card.appendChild(face);
   card.appendChild(main);
+  card.appendChild(menuBtn);
   host.appendChild(card);
+  fillForumPostFlags(card, post);
 }
 
 function showForumThreadOpener() {
@@ -659,11 +664,20 @@ document.getElementById("forum-back-btn").addEventListener("click", closeForumPo
 // on purpose: its last entry is loadMoreForumPosts' pagination cursor, and
 // bumping that entry's activity to "now" would make the next page re-fetch
 // posts already on screen. Nothing reads the array for display.
-function patchForumCard(postId, messageCount, lastActivity) {
+function patchForumCard(postId, messageCount, lastActivity, lastReply) {
   const els = forumCardElements[postId];
   if (!els) return;
   els.countEl.textContent = `${messageCount} messages`;
   els.activityEl.textContent = formatClusterTime(parseUtcTimestamp(lastActivity));
+  const post = currentForumPosts.find(p => p.id === postId);
+  if (post) {
+    post.message_count = messageCount;
+    post.last_activity = lastActivity;
+    if (lastReply !== undefined) post.last_reply = lastReply;
+  }
+  if (lastReply === undefined) return;
+  const card = els.countEl && els.countEl.closest(".forum-post");
+  if (card) fillForumPostLatest(card, { last_reply: lastReply });
 }
 
 // Initial fetch on opening a Forums channel. This is also the ONLY thing
@@ -802,6 +816,7 @@ function fillForumPostFlags(card, post) {
       chip.textContent = ((tag.emoji || "") + " " + (tag.name || "")).trim();
       tags.appendChild(chip);
     });
+    tags.hidden = !tags.childElementCount;
   }
 }
 
@@ -951,11 +966,85 @@ function removeForumPostFromView(postId) {
   if (openForumPostId === postId) closeForumPost();
 }
 
+function paintForumCardFace(face, person) {
+  const username = (person && (person.author_username || person.username)) || "?";
+  const userId = person && person.author_id;
+  if (typeof paintUserFace === "function") {
+    paintUserFace(face, { avatar: person && person.avatar, username: username }, {
+      name: username,
+      userId: userId,
+    });
+  } else {
+    face.textContent = typeof avatarLetter === "function" ? avatarLetter(username) : "?";
+  }
+  if (typeof bindMiniProfileTarget === "function") bindMiniProfileTarget(face, userId);
+}
+
 function replaceForumThumb(card, post) {
   const old = card.querySelector(".forum-post-thumb");
   if (old) old.remove();
   const thumb = typeof buildForumThumb === "function" ? buildForumThumb(post.attachment) : null;
-  if (thumb) card.appendChild(thumb);
+  if (!thumb) return;
+  const headMain = card.querySelector(".forum-post-head-main");
+  const tags = card.querySelector(".forum-post-tags");
+  if (headMain && tags) headMain.insertBefore(thumb, tags);
+  else if (headMain) headMain.appendChild(thumb);
+  else card.appendChild(thumb);
+}
+
+function fillForumPostLatest(card, post) {
+  const mid = card.querySelector(".forum-post-mid");
+  if (!mid) return;
+  const reply = post && post.last_reply;
+  const has = !!(reply && (reply.body || reply.author_username || reply.author_nickname));
+  mid.hidden = !has;
+  mid.replaceChildren();
+  if (!has) return;
+
+  const label = document.createElement("div");
+  label.className = "forum-post-latest-label";
+  label.textContent = "Most recent message";
+
+  const row = document.createElement("div");
+  row.className = "forum-post-latest";
+  const face = document.createElement("div");
+  face.className = "forum-post-avatar";
+  paintForumCardFace(face, reply);
+
+  const main = document.createElement("div");
+  main.className = "forum-post-latest-main";
+  const header = document.createElement("div");
+  header.className = "forum-post-msg-header";
+  const name = document.createElement("span");
+  name.className = "forum-post-name";
+  name.textContent = reply.author_nickname || reply.author_username || "Unknown";
+  if (typeof applyServerNameColor === "function") applyServerNameColor(name, reply.author_id, reply.name_role || reply.nameRole);
+  if (typeof bindMiniProfileTarget === "function") bindMiniProfileTarget(name, reply.author_id);
+  const time = document.createElement("span");
+  time.className = "forum-post-time";
+  time.textContent = formatClusterTime(parseUtcTimestamp(reply.created_at || (post && post.last_activity)));
+  header.appendChild(name);
+  header.appendChild(time);
+  if (reply.edited) {
+    const tag = document.createElement("span");
+    tag.className = "edited-tag";
+    tag.textContent = "edited";
+    header.appendChild(tag);
+  }
+
+  const text = document.createElement("div");
+  text.className = "forum-post-latest-text";
+  if (typeof fillMentionText === "function") {
+    fillMentionText(text, reply.body || "", reply.mention_users || reply.mentionUsers, reply.mention_roles || reply.mentionRoles);
+  } else {
+    text.textContent = reply.body || "";
+  }
+  main.appendChild(header);
+  main.appendChild(text);
+  row.appendChild(face);
+  row.appendChild(main);
+  mid.appendChild(label);
+  mid.appendChild(row);
 }
 
 function fillForumPostContent(card, post) {
@@ -963,9 +1052,10 @@ function fillForumPostContent(card, post) {
   if (!wrap) {
     wrap = document.createElement("div");
     wrap.className = "forum-post-content";
-    const main = card.querySelector(".forum-post-main");
-    const meta = card.querySelector(".forum-post-meta");
-    if (main && meta) main.insertBefore(wrap, meta);
+    const headMain = card.querySelector(".forum-post-head-main");
+    const tags = card.querySelector(".forum-post-tags");
+    if (headMain && tags) headMain.insertBefore(wrap, tags);
+    else if (headMain) headMain.appendChild(wrap);
     else card.appendChild(wrap);
   }
   card.classList.remove("is-editing");
@@ -983,30 +1073,18 @@ function fillForumPostContent(card, post) {
     tag.textContent = "edited";
     titleRow.appendChild(tag);
   }
-  const menuBtn = document.createElement("button");
-  menuBtn.className = "announce-post-menu-btn";
-  menuBtn.title = "More";
-  menuBtn.innerHTML = "&#8942;";
-  menuBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    showForumPostContextMenu(e, post);
-  });
-  titleRow.appendChild(menuBtn);
   wrap.appendChild(titleRow);
 
-  const line = document.createElement("div");
-  line.className = "forum-post-line";
-  const author = document.createElement("span");
-  author.className = "forum-post-author";
-  author.textContent = (post.author_nickname || post.author_username || "Unknown") + ":";
-  if (typeof applyServerNameColor === "function") applyServerNameColor(author, post.author_id, post.name_role || post.nameRole);
-  const body = document.createElement("span");
-  body.className = "forum-post-body";
-  if (typeof fillMentionText === "function") fillMentionText(body, post.body, post.mentionUsers, post.mentionRoles);
-  else body.textContent = post.body;
-  line.appendChild(author);
-  line.appendChild(body);
-  wrap.appendChild(line);
+  if (post.body) {
+    const opener = document.createElement("div");
+    opener.className = "forum-post-opener";
+    if (typeof fillMentionText === "function") fillMentionText(opener, post.body, post.mentionUsers, post.mentionRoles);
+    else opener.textContent = post.body;
+    wrap.appendChild(opener);
+  }
+
+  const time = card.querySelector(".forum-post-head .forum-post-time");
+  if (time) time.textContent = formatClusterTime(parseUtcTimestamp(post.created_at || post.last_activity));
   replaceForumThumb(card, post);
 }
 

@@ -235,6 +235,7 @@ let serverRolesDraft = [];
 let serverRolesOrigin = {};
 let serverRolesSaved = [];
 let serverRolesSelectedId = "members";
+let serverRolesPhoneOpen = false;
 let serverRolesNextId = 1;
 let serverRolesLoadedFor = null;
 let serverRolesReviewOpen = {};
@@ -562,11 +563,37 @@ function resetServerRolesDraft() {
   }];
   serverRolesOrigin.members = cloneServerRole(serverRolesDraft[0]);
   serverRolesSelectedId = "members";
+  serverRolesPhoneOpen = false;
   serverRolesNextId = 1;
 }
 
 function selectedServerRole() {
   return serverRolesDraft.find((role) => role.id === serverRolesSelectedId) || serverRolesDraft[0];
+}
+
+function isOneiraPhoneShell() {
+  return document.documentElement.classList.contains("oneira-phone");
+}
+
+function paintServerRolesPhonePane() {
+  const page = document.getElementById("server-settings-roles");
+  if (page) page.classList.toggle("is-role-editor", isOneiraPhoneShell() && serverRolesPhoneOpen);
+}
+
+function openServerRoleEditor(roleId) {
+  serverRolesSelectedId = roleId;
+  serverRolesPhoneOpen = isOneiraPhoneShell();
+  paintServerRolesPage();
+  if (!serverRolesPhoneOpen) return;
+  const main = document.getElementById("server-settings-main");
+  if (main) main.scrollTop = 0;
+}
+
+function closeServerRoleEditor() {
+  serverRolesPhoneOpen = false;
+  paintServerRolesPage();
+  const main = document.getElementById("server-settings-main");
+  if (main) main.scrollTop = 0;
 }
 
 function roleToggle(checked, disabled, onChange) {
@@ -667,8 +694,7 @@ function paintServerRolesList() {
     }
     btn.addEventListener("click", () => {
       if (typeof serverDndConsumeClick === "function" && serverDndConsumeClick()) return;
-      serverRolesSelectedId = role.id;
-      paintServerRolesPage();
+      openServerRoleEditor(role.id);
     });
     btn.addEventListener("contextmenu", (e) => {
       if (!canRemoveServerRole(role) || typeof openContextMenu !== "function") return;
@@ -1166,6 +1192,7 @@ function afterRoleChange(repaintEditor) {
 function paintServerRolesPage() {
   const addBtn = document.getElementById("server-roles-add");
   if (addBtn) addBtn.disabled = !canCreateServerRole();
+  paintServerRolesPhonePane();
   paintServerRolesEditor();
   paintServerRolesList();
   paintServerRolesReview();
@@ -1179,6 +1206,7 @@ function revertRoleChange(role, change) {
     if (serverRolesSelectedId === role.id) {
       const members = serverRolesDraft.find((row) => row.builtin);
       serverRolesSelectedId = members ? members.id : (serverRolesDraft[0] && serverRolesDraft[0].id) || "";
+      serverRolesPhoneOpen = false;
     }
     paintServerRolesPage();
     return;
@@ -1434,7 +1462,11 @@ function addServerRoleLocal() {
   else serverRolesDraft.splice(insertAt, 0, role);
   serverRolesSelectedId = id;
   serverRolesReviewOpen[id] = true;
+  serverRolesPhoneOpen = isOneiraPhoneShell();
   paintServerRolesPage();
+  if (!serverRolesPhoneOpen) return;
+  const main = document.getElementById("server-settings-main");
+  if (main) main.scrollTop = 0;
 }
 
 async function loadServerRoles() {
@@ -1551,6 +1583,8 @@ async function showServerSettingsTab(tab) {
   const integrations = document.getElementById("server-settings-integrations");
   const audit = document.getElementById("server-settings-audit");
   const custom = document.getElementById("server-settings-custom");
+  const customPhone = document.getElementById("server-settings-custom-phone");
+  const customBtn = document.getElementById("server-settings-custom-open");
   if (overview) overview.hidden = tab !== "overview";
   if (roles) roles.hidden = tab !== "roles";
   if (members) members.hidden = tab !== "members";
@@ -1562,6 +1596,8 @@ async function showServerSettingsTab(tab) {
   if (integrations) integrations.hidden = tab !== "integrations";
   if (audit) audit.hidden = tab !== "audit";
   if (custom) custom.hidden = true;
+  if (customPhone) customPhone.hidden = true;
+  if (customBtn) customBtn.classList.remove("active");
   if (typeof isServerCustomSectionsOpen !== "undefined" && isServerCustomSectionsOpen && typeof hideServerCustomSectionsChrome === "function") {
     hideServerCustomSectionsChrome();
   }
@@ -1569,6 +1605,7 @@ async function showServerSettingsTab(tab) {
     btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
   });
   if (tab === "roles") {
+    serverRolesPhoneOpen = false;
     if (serverRolesLoadedFor !== currentServerId) await loadServerRoles();
     else paintServerRolesPage();
     return;
@@ -1651,6 +1688,7 @@ function dropServerRoleDraft(role) {
   if (String(serverRolesSelectedId) === removedId) {
     const members = serverRolesDraft.find((row) => row.builtin);
     serverRolesSelectedId = members ? members.id : ((serverRolesDraft[0] && serverRolesDraft[0].id) || "");
+    serverRolesPhoneOpen = false;
   }
   paintServerRolesPage();
 }
@@ -1693,6 +1731,12 @@ async function confirmRemoveRole() {
 document.getElementById("server-roles-add").addEventListener("click", () => {
   addServerRoleLocal();
 });
+const serverRolesBack = document.getElementById("server-roles-back");
+if (serverRolesBack) {
+  serverRolesBack.addEventListener("click", () => {
+    closeServerRoleEditor();
+  });
+}
 
 const removeRoleCancel = document.getElementById("remove-role-cancel");
 const removeRoleConfirm = document.getElementById("remove-role-confirm");

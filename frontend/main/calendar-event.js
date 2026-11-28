@@ -224,6 +224,7 @@ function closeEventPageIf(eventId) {
   if (page) page.style.display = "none";
   hideEventBack();
   paintEventRailRows();
+  if (typeof syncMobileEventPage === "function") syncMobileEventPage();
 }
 
 function leaveEventPage() {
@@ -232,6 +233,7 @@ function leaveEventPage() {
   hideEventBack();
   const page = document.getElementById("event-page");
   if (page) page.style.display = "none";
+  if (typeof syncMobileEventPage === "function") syncMobileEventPage();
   if (channel && typeof selectChannel === "function") selectChannel(channel);
 }
 
@@ -245,6 +247,7 @@ async function openEventPage(event) {
   openEventChannelId = event.channel_id;
   const page = document.getElementById("event-page");
   if (page) page.style.display = "flex";
+  if (typeof syncMobileEventPage === "function") syncMobileEventPage();
   const channel = eventChannelRecord(event.channel_id);
   const title = document.getElementById("channel-header-title");
   if (title) title.textContent = (channel && channel.name) || "Calendar";

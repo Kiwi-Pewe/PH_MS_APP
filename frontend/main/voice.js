@@ -53,8 +53,13 @@ function applyVoiceRoster(data) {
     voiceRosterServerId = data.server_id;
     voiceRoster = data.channels || {};
     syncVoiceSeat(data);
+    if (voiceJoinedChannelId) seatSelfInVoice(voiceJoinedChannelId);
     paintVoiceRails();
     if (voiceStageChannelId) paintVoiceStage();
+    const lobby = document.getElementById("voice-lobby");
+    if (lobby && !lobby.hidden && currentChannelType === "voice") {
+      paintVoiceLobby(voiceChannelById(currentChannelId));
+    }
     syncServerVoiceHold();
     if (voiceJoinedChannelId) ensureVoiceMedia();
   }
@@ -103,6 +108,7 @@ function syncVoiceSeat(data) {
   voiceServerDeafened = false;
   if (voiceStageChannelId) closeVoiceStage();
   paintVoiceDock();
+  restoreVoiceLobbyIfPhone();
 }
 
 async function loadVoiceRoster(serverId) {
@@ -151,6 +157,12 @@ async function joinVoiceChannel(channel) {
   if (!voiceCanTalk) voiceMuted = true;
   voiceCameraOn = false;
   applyVoiceRoster(data);
+  voiceJoinedChannelId = channel.id;
+  voiceJoinedServerId = data.server_id || currentServerId;
+  voiceJoinedChannelName = channel.name || "Voice";
+  seatSelfInVoice(channel.id);
+  paintVoiceRails();
+  if (voiceStageChannelId) paintVoiceStage();
   paintVoiceDock();
   paintVoiceInputs();
   ensureVoiceMedia();
@@ -172,6 +184,7 @@ function dropVoiceOnDisconnect() {
   paintVoiceRails();
   if (!stageWasOpen) return;
   closeVoiceStage();
+  if (restoreVoiceLobbyIfPhone()) return;
   const body = document.getElementById("channel-body");
   const composer = document.getElementById("channel-composer");
   if (body) body.style.display = "flex";
@@ -201,6 +214,7 @@ async function leaveVoiceChannel() {
   }
   if (stageWasOpen) {
     closeVoiceStage();
+    if (restoreVoiceLobbyIfPhone()) return;
     const next = typeof firstVisibleSidebarChannel === "function" ? firstVisibleSidebarChannel() : null;
     if (next && typeof selectChannel === "function") await selectChannel(next);
     else if (typeof showNoChannelSelected === "function") showNoChannelSelected();
@@ -278,7 +292,7 @@ function paintVoiceInputs() {
   const held = voiceServerMuted || voiceServerDeafened;
   const muteOn = voiceMuted || voiceDeafened || !voiceCanTalk || held;
   const live = !!(voiceJoinedChannelId || voiceLocalStream);
-  document.querySelectorAll("#footer-mute, #voice-ctrl-mute, #chat-call-mute").forEach((button) => {
+  document.querySelectorAll("#footer-mute, #voice-ctrl-mute, #voice-lobby-mute, #chat-call-mute").forEach((button) => {
     button.disabled = !voiceCanTalk || held;
     button.classList.toggle("is-off", muteOn);
     button.classList.toggle("is-held", held);
@@ -319,6 +333,69 @@ function openVoiceShare() {
   if (typeof showVoiceShare === "function") showVoiceShare();
 }
 
+function hideVoiceLobby() {
+  const lobby = document.getElementById("voice-lobby");
+  if (lobby) lobby.hidden = true;
+}
+
+function restoreVoiceLobbyIfPhone() {
+  if (!document.documentElement.classList.contains("oneira-phone")) return false;
+  if (currentChannelType !== "voice" || currentChannelId == null) return false;
+  const channel = voiceChannelById(currentChannelId);
+  if (!channel) return false;
+  showVoiceLobby(channel);
+  return true;
+}
+
+function paintVoiceLobby(channel) {
+  const lobby = document.getElementById("voice-lobby");
+  const empty = document.getElementById("voice-lobby-empty");
+  const peopleHost = document.getElementById("voice-lobby-people");
+  if (!lobby || !channel) return;
+  const people = peopleInVoice(channel.id);
+  if (peopleHost) {
+    peopleHost.replaceChildren();
+    people.forEach((person) => peopleHost.appendChild(paintVoiceTile(person)));
+    peopleHost.hidden = !people.length;
+  }
+  if (empty) empty.hidden = people.length > 0;
+  lobby.hidden = false;
+}
+
+function showVoiceLobby(channel) {
+  voiceStageChannelId = null;
+  voiceTextOpen = false;
+  const grid = document.getElementById("main-grid");
+  if (grid) {
+    grid.classList.remove("voice-stage-open");
+    grid.classList.remove("voice-chat-open");
+  }
+  const view = document.getElementById("voice-view");
+  if (view) view.style.display = "none";
+  const chat = document.getElementById("voice-chat");
+  if (chat) chat.hidden = true;
+  const body = document.getElementById("channel-body");
+  const composer = document.getElementById("channel-composer");
+  if (body) body.style.display = "none";
+  if (composer) composer.style.display = "none";
+  const pins = document.getElementById("channel-pins-btn");
+  if (pins) pins.style.display = "none";
+  paintVoiceLobby(channel);
+  if (typeof mobileCloseDrawers === "function") mobileCloseDrawers();
+}
+
+async function confirmJoinVoice() {
+  if (currentChannelType !== "voice" || currentChannelId == null) return;
+  const channel = voiceChannelById(currentChannelId);
+  if (!channel) return;
+  const joined = await joinVoiceChannel(channel);
+  if (!joined) return;
+  hideVoiceLobby();
+  openVoiceStage(channel);
+  paintVoiceRails();
+  if (typeof mobileCloseDrawers === "function") mobileCloseDrawers();
+}
+
 function closeVoiceStage() {
   const grid = document.getElementById("main-grid");
   const wasOpen = !!(grid && grid.classList.contains("voice-stage-open"));
@@ -338,10 +415,40 @@ function closeVoiceStage() {
   if (chat) chat.hidden = true;
   const menu = document.getElementById("voice-more");
   if (menu) menu.hidden = true;
+  hideVoiceLobby();
+}
+
+function seatSelfInVoice(channelId) {
+  if (channelId == null || myUserId == null) return;
+  const key = String(channelId);
+  const people = peopleInVoice(channelId).slice();
+  if (people.some((person) => Number(person.user_id) === Number(myUserId))) {
+    voiceRoster[key] = people;
+    return;
+  }
+  const avatar = typeof faceForUser === "function"
+    ? faceForUser(myUserId)
+    : ((typeof ownIdentityCache !== "undefined" && ownIdentityCache) ? ownIdentityCache.avatar : {});
+  people.push({
+    user_id: myUserId,
+    username: myDisplayName || myUsername || "",
+    avatar: avatar || {},
+    speaking: !!voiceSpeaking,
+    sharing: !!voiceShareStream
+  });
+  voiceRoster[key] = people;
 }
 
 function peopleInVoice(channelId) {
-  return voiceRoster[String(channelId)] || voiceRoster[channelId] || [];
+  if (channelId == null) return [];
+  const direct = voiceRoster[String(channelId)] || voiceRoster[channelId];
+  if (Array.isArray(direct)) return direct;
+  const want = Number(channelId);
+  const keys = Object.keys(voiceRoster);
+  for (let i = 0; i < keys.length; i++) {
+    if (Number(keys[i]) === want && Array.isArray(voiceRoster[keys[i]])) return voiceRoster[keys[i]];
+  }
+  return [];
 }
 
 function paintVoiceRails() {
@@ -506,6 +613,10 @@ function paintVoiceTile(person) {
   face.className = "voice-tile-face";
   mountVoiceFace(face, person, !!person.speaking, 96);
   tile.appendChild(face);
+  const tag = document.createElement("div");
+  tag.className = "voice-tile-name";
+  tag.textContent = person.username || "Someone";
+  tile.appendChild(tag);
   tile.addEventListener("contextmenu", (event) => openVoiceModerationMenu(event, person));
   if (typeof bindVoiceUserDrag === "function") bindVoiceUserDrag(tile, person);
   return tile;
@@ -689,6 +800,7 @@ async function openVoiceTextChannel(channel) {
 }
 
 function openVoiceStage(channel) {
+  hideVoiceLobby();
   voiceStageChannelId = channel.id;
   const grid = document.getElementById("main-grid");
   if (grid) grid.classList.add("voice-stage-open");
@@ -702,6 +814,7 @@ function openVoiceStage(channel) {
   if (pins) pins.style.display = "none";
   paintVoiceStage();
   applyVoiceTextLayout();
+  if (typeof mobileCloseDrawers === "function") mobileCloseDrawers();
 }
 
 function paintVoiceChannelChat(opts) {
@@ -726,7 +839,7 @@ function paintVoiceChatComposer() {
   if (!input) return;
   const allowed = typeof canSendMessages !== "function" || canSendMessages();
   input.disabled = !allowed;
-  input.placeholder = allowed ? ("Message " + (currentChannelName || "voice")) : "You cannot send messages in this channel.";
+  input.placeholder = allowed ? "Type Message" : "You cannot send messages in this channel.";
 }
 
 async function sendVoiceChatMessage() {
@@ -920,7 +1033,7 @@ function markVoiceSpeaking(userId, speaking) {
   const person = people.find((row) => Number(row.user_id) === Number(userId));
   if (person) person.speaking = !!speaking;
   if (Number(userId) === Number(myUserId)) {
-    document.querySelectorAll("#footer-mute, #voice-ctrl-mute, #chat-call-mute").forEach((button) => {
+    document.querySelectorAll("#footer-mute, #voice-ctrl-mute, #voice-lobby-mute, #chat-call-mute").forEach((button) => {
       button.classList.toggle("is-speaking", !!speaking);
     });
   }
@@ -1480,6 +1593,7 @@ function bindVoiceControls() {
   }
   const footerMute = document.getElementById("footer-mute");
   const stageMute = document.getElementById("voice-ctrl-mute");
+  const lobbyMute = document.getElementById("voice-lobby-mute");
   const toggleMute = () => {
     if (!voiceCanTalk || voiceServerMuted || voiceServerDeafened) return;
     voiceMuted = !voiceMuted;
@@ -1495,7 +1609,24 @@ function bindVoiceControls() {
     stageMute.disabled = false;
     stageMute.addEventListener("click", toggleMute);
   }
+  if (lobbyMute) lobbyMute.addEventListener("click", toggleMute);
   if (callMute) callMute.addEventListener("click", toggleMute);
+  const lobbyJoin = document.getElementById("voice-lobby-join");
+  if (lobbyJoin) lobbyJoin.addEventListener("click", () => confirmJoinVoice());
+  const stageChat = document.getElementById("voice-ctrl-chat");
+  if (stageChat) {
+    stageChat.addEventListener("click", () => {
+      const channel = voiceChannelById(voiceStageChannelId);
+      if (typeof openVoiceTextChannel === "function") openVoiceTextChannel(channel);
+    });
+  }
+  const chatClose = document.getElementById("voice-chat-close");
+  if (chatClose) {
+    chatClose.addEventListener("click", () => {
+      const channel = voiceChannelById(voiceStageChannelId);
+      if (voiceTextOpen && typeof openVoiceTextChannel === "function") openVoiceTextChannel(channel);
+    });
+  }
   const footerDeafen = document.getElementById("footer-deafen");
   if (footerDeafen) {
     footerDeafen.addEventListener("click", () => {

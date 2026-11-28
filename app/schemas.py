@@ -420,6 +420,8 @@ class Conversations(BaseModel):
 class Party_create(BaseModel):
     party_name: str
     member_ids: list[int]
+    friends_only: bool = True
+    allow_friends_of_friends: bool = False
 
 class Party_kick_in(BaseModel):
     user_id: int

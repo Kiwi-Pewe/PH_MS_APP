@@ -1,0 +1,2335 @@
+html.oneira-phone {
+  --mobile-left: 0;
+  --mobile-right: 0;
+  --mobile-pages: 0;
+  --mobile-bar: 48px;
+  --mobile-pages-w: 220px;
+  --mobile-members-w: 260px;
+  --emoji-sheet-h: min(420px, calc(var(--oneira-vh, 100dvh) * 0.48));
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html.oneira-phone body {
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+html.oneira-phone .oneira-sub-overlay {
+  box-sizing: border-box;
+  padding: 12px;
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  overflow: hidden;
+  align-items: center;
+  justify-content: center;
+}
+html.oneira-phone .oneira-sub-overlay > * {
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  box-sizing: border-box;
+}
+html.oneira-phone #invite-modal .invite-modal-list {
+  min-height: 0;
+}
+html.oneira-phone #app-shell {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: auto;
+  height: auto;
+  max-height: none;
+  overflow: hidden;
+}
+html.oneira-phone #topbar {
+  display: none;
+}
+html.oneira-phone #mail-tray {
+  z-index: 40;
+  top: calc(var(--mobile-bar) + 6px);
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: min(320px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  min-width: 0;
+  max-height: min(70vh, calc(100dvh - var(--mobile-bar) - 24px));
+  box-sizing: border-box;
+}
+html.oneira-phone #main-grid,
+html.oneira-phone #main-grid.has-member-list,
+html.oneira-phone #main-grid.has-member-list.has-search-results,
+html.oneira-phone #main-grid.is-profile-edit,
+html.oneira-phone #main-grid.is-profile-edit.has-member-list {
+  display: block;
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  grid-template-columns: none;
+}
+html.oneira-phone #mobile-place-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 var(--mobile-bar);
+  height: var(--mobile-bar);
+  padding: 0 10px;
+  padding-left: max(10px, env(safe-area-inset-left));
+  padding-right: max(10px, env(safe-area-inset-right));
+  border-bottom: 1px solid var(--border);
+  background: var(--rail);
+  z-index: 3;
+}
+html.oneira-phone #mobile-place-back,
+html.oneira-phone #mobile-place-pins,
+html.oneira-phone #mobile-place-search,
+html.oneira-phone #mobile-pages-btn,
+html.oneira-phone #mobile-mail-btn,
+html.oneira-phone #mobile-feedback-btn {
+  position: relative;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+html.oneira-phone #mobile-mail-btn .mail-badge,
+html.oneira-phone .mobile-page-btn .mail-badge {
+  top: 0;
+  right: 0;
+}
+html.oneira-phone #mobile-place-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+}
+html.oneira-phone #mobile-place-title {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html.oneira-phone #mobile-place-meta {
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html.oneira-phone #mobile-place-meta:empty {
+  display: none;
+}
+html.oneira-phone #mobile-place-pins[hidden] {
+  display: none !important;
+}
+html.oneira-phone #pins-panel {
+  display: none !important;
+}
+html.oneira-phone #main-panel {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  inset: 0;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  z-index: 1;
+  background: var(--bg);
+}
+html.oneira-phone #mobile-scrim {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 6;
+}
+html.oneira-phone.oneira-phone-left #mobile-scrim,
+html.oneira-phone.oneira-phone-right #mobile-scrim,
+html.oneira-phone.oneira-phone-pages #mobile-scrim {
+  display: block;
+}
+html.oneira-phone #mobile-left-draw {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+  transform: translate3d(calc(-100% * (1 - var(--mobile-left))), 0, 0);
+  pointer-events: none;
+}
+html.oneira-phone.oneira-phone-left #mobile-left-draw {
+  pointer-events: auto;
+}
+html.oneira-phone #mobile-oneira-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 var(--mobile-bar);
+  height: var(--mobile-bar);
+  padding: 0 10px;
+  padding-left: max(10px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--border);
+  background: var(--rail);
+}
+html.oneira-phone #mobile-oneira-brand {
+  flex: 1 1 auto;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+html.oneira-phone #mobile-oneira-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+html.oneira-phone #mobile-left-cols {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+html.oneira-phone #server-rail {
+  flex: 0 0 72px;
+  width: 72px;
+  height: auto;
+  min-height: 0;
+  overflow: hidden;
+}
+html.oneira-phone #secondary-panel {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-right: none;
+}
+html.oneira-phone #dm-sidebar-view,
+html.oneira-phone #server-sidebar-view,
+html.oneira-phone #settings-sidebar-view,
+html.oneira-phone #profile-sidebar-view,
+html.oneira-phone #community-sidebar-view,
+html.oneira-phone #news-sidebar-view {
+  min-height: 0;
+  overflow: hidden;
+}
+html.oneira-phone #secondary-body {
+  min-height: 0;
+}
+html.oneira-phone .voice-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 0 6px;
+  flex: 0 0 auto;
+}
+html.oneira-phone .voice-rail-user {
+  min-height: 28px;
+  padding-left: 32px;
+  font-size: 14px;
+  color: var(--text);
+}
+html.oneira-phone #mobile-pages-rail {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  top: var(--mobile-bar);
+  bottom: 0;
+  left: 0;
+  width: var(--mobile-pages-w);
+  padding-left: env(safe-area-inset-left);
+  background: var(--rail);
+  border-right: 1px solid var(--border);
+  z-index: 9;
+  transform: translate3d(calc(-100% * (1 - var(--mobile-pages))), 0, 0);
+  pointer-events: none;
+}
+html.oneira-phone.oneira-phone-pages #mobile-pages-rail {
+  pointer-events: auto;
+}
+html.oneira-phone #mobile-pages-rail .mobile-page-btn {
+  position: relative;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 0;
+  width: 100%;
+}
+html.oneira-phone #mobile-pages-rail .mobile-page-btn.active {
+  color: var(--text);
+  background: var(--panel);
+}
+html.oneira-phone #main-grid.has-member-list #user-list {
+  display: flex !important;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--mobile-members-w);
+  z-index: 8;
+  background: var(--panel);
+  transform: translate3d(calc(100% * (1 - var(--mobile-right))), 0, 0);
+  pointer-events: none;
+}
+html.oneira-phone.oneira-phone-right #main-grid.has-member-list #user-list {
+  pointer-events: auto;
+}
+html.oneira-phone.oneira-phone-event #main-grid.has-member-list #user-list {
+  transform: translate3d(100%, 0, 0);
+  pointer-events: none !important;
+}
+html.oneira-phone #event-page {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+}
+html.oneira-phone #event-page .event-page-main {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+html.oneira-phone #event-page-scrim {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 3;
+}
+html.oneira-phone.oneira-phone-event-rail #event-page-scrim {
+  display: block;
+}
+html.oneira-phone #event-page .event-page-rail {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--mobile-members-w);
+  flex: none;
+  z-index: 4;
+  background: var(--panel);
+  transform: translate3d(calc(100% * (1 - var(--mobile-right))), 0, 0);
+  pointer-events: none;
+}
+html.oneira-phone.oneira-phone-event-rail #event-page .event-page-rail {
+  pointer-events: auto;
+}
+html.oneira-phone #view-chat > .view-header,
+html.oneira-phone #view-channel > .view-header {
+  display: none;
+}
+html.oneira-phone .main-view {
+  min-height: 0;
+  overflow: hidden;
+}
+html.oneira-phone .main-view.active {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+html.oneira-phone #server-overview,
+html.oneira-phone #server-members-section,
+html.oneira-phone #server-applications-section {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 12px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+html.oneira-phone #server-members-section-list {
+  width: 100%;
+  max-width: 100%;
+}
+html.oneira-phone .server-overview-stack {
+  margin-top: 0;
+  margin-bottom: 0;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  gap: 12px;
+}
+html.oneira-phone .server-overview-grid {
+  display: flex !important;
+  flex-direction: column !important;
+  grid-template-columns: none !important;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+html.oneira-phone .server-overview-col {
+  display: contents;
+  width: 100%;
+  min-width: 0;
+}
+html.oneira-phone .server-overview-col .server-overview-frame,
+html.oneira-phone #overview-frame-about,
+html.oneira-phone #overview-frame-timezone {
+  flex: 0 0 auto;
+}
+html.oneira-phone .server-overview-frame {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+html.oneira-phone .server-overview-frame-title {
+  overflow-wrap: anywhere;
+}
+html.oneira-phone .server-overview-frame-body {
+  flex: 0 1 auto;
+}
+html.oneira-phone .server-overview-about {
+  max-height: none;
+}
+html.oneira-phone #view-feed,
+html.oneira-phone #view-chat,
+html.oneira-phone #view-channel,
+html.oneira-phone #view-community {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  width: 100%;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+html.oneira-phone #view-community.active {
+  position: absolute;
+  top: var(--mobile-bar);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  justify-content: flex-start;
+  align-items: stretch;
+  align-content: start;
+}
+html.oneira-phone #view-community .community-pane:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  border-radius: 0;
+  justify-content: flex-start;
+  align-content: start;
+  overflow: hidden;
+}
+html.oneira-phone #view-community .community-pane[hidden] {
+  display: none;
+}
+html.oneira-phone .community-band-title,
+html.oneira-phone .community-list-head {
+  text-align: left;
+  padding: 8px 12px;
+}
+html.oneira-phone .community-band-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px;
+  justify-content: flex-start;
+}
+html.oneira-phone .community-pane-toolbar,
+html.oneira-phone #community-rooms-list {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+html.oneira-phone #community-grid {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  gap: 12px;
+  justify-content: flex-start;
+  align-items: stretch;
+}
+html.oneira-phone #community-grid .community-card {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+html.oneira-phone #view-friends > .view-header {
+  min-height: 0;
+  padding: 8px 12px;
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
+}
+html.oneira-phone #view-friends > .view-header > span {
+  display: none;
+}
+html.oneira-phone #view-friends .header-actions {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+html.oneira-phone #view-friends .header-actions .search-box,
+html.oneira-phone #view-friends .header-actions #add-friend-toggle {
+  height: 32px;
+}
+html.oneira-phone #view-friends .header-actions .search-box {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  font-size: 16px;
+}
+html.oneira-phone #view-friends .header-actions #add-friend-toggle {
+  flex: 0 0 auto;
+}
+html.oneira-phone #view-friends.active,
+html.oneira-phone #view-inventory.active,
+html.oneira-phone #view-settings.active,
+html.oneira-phone #view-news.active {
+  overflow-y: auto;
+}
+html.oneira-phone #view-profile.active {
+  overflow: hidden;
+}
+html.oneira-phone #profile-edit-btn {
+  display: none !important;
+}
+html.oneira-phone #profile-mobile-edit-note {
+  color: #ed4245;
+  font-size: 13px;
+  font-weight: 700;
+}
+html.oneira-phone .mini-profile-mobile-edit-note,
+html.oneira-phone #server-custom-mobile-edit-note {
+  color: #ed4245;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+html.oneira-phone #mini-profile.is-phone-parked,
+html.oneira-phone .mini-profile-card.is-page.is-phone-parked {
+  visibility: hidden !important;
+  pointer-events: none;
+}
+html.oneira-phone .mini-profile-banner.is-phone-edit,
+html.oneira-phone .mini-profile-avatar.is-phone-edit {
+  cursor: pointer;
+}
+html.oneira-phone.oneira-phone-left #mini-profile-phone-handle,
+html.oneira-phone.oneira-phone-right #mini-profile-phone-handle,
+html.oneira-phone.oneira-phone-pages #mini-profile-phone-handle,
+html.oneira-phone.oneira-phone-event-rail #mini-profile-phone-handle {
+  display: none !important;
+}
+html.oneira-phone #mini-profile-phone-handle {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 980;
+  width: auto;
+  height: auto;
+  padding: 10px 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+html.oneira-phone #mini-profile-phone-options {
+  position: fixed;
+  inset: 0;
+  z-index: 910;
+  box-sizing: border-box;
+  padding: max(12px, env(safe-area-inset-top)) 12px 64px;
+  padding-bottom: max(64px, calc(env(safe-area-inset-bottom) + 52px));
+  background: var(--bg, #111214);
+}
+html.oneira-phone .identity-overlay {
+  padding: 12px;
+  box-sizing: border-box;
+}
+html.oneira-phone .identity-picker,
+html.oneira-phone .identity-cropper {
+  width: min(600px, 100%);
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  box-sizing: border-box;
+}
+html.oneira-phone .identity-crop-stage {
+  max-width: 100%;
+}
+html.oneira-phone #mini-profile-phone-options .profile-options-panel {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+}
+html.oneira-phone #profile-board-scroll,
+html.oneira-phone #server-custom-view-scroll,
+html.oneira-phone #server-custom-board-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  align-items: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: auto;
+}
+html.oneira-phone #community-pane-servers,
+html.oneira-phone #community-pane-posts,
+html.oneira-phone #community-pane-rooms,
+html.oneira-phone #community-pane-room-chat,
+html.oneira-phone #community-pane-phone-chat,
+html.oneira-phone #community-pane-garterphone {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 0;
+  justify-content: flex-start;
+}
+html.oneira-phone #feed-posts {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+}
+html.oneira-phone #chat-body,
+html.oneira-phone #channel-body {
+  min-height: 0;
+}
+html.oneira-phone #composer,
+html.oneira-phone #channel-composer,
+html.oneira-phone #community-room-chat-compose,
+html.oneira-phone #community-phone-compose {
+  flex: 0 0 auto;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  touch-action: none;
+}
+html.oneira-phone #composer textarea,
+html.oneira-phone #channel-composer textarea,
+html.oneira-phone #community-room-chat-compose textarea,
+html.oneira-phone #community-phone-compose textarea {
+  touch-action: manipulation;
+}
+html.oneira-phone .msg-cluster {
+  max-width: 100%;
+  min-width: 0;
+}
+html.oneira-phone .cluster-body {
+  max-width: min(78%, calc(100% - 52px));
+}
+html.oneira-phone .bubble-line {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+html.oneira-phone .msg-media,
+html.oneira-phone .msg-media img,
+html.oneira-phone .msg-media video {
+  max-width: 100%;
+}
+html.oneira-phone .community-feed-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  column-gap: 0;
+  row-gap: 0;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: none;
+  padding: 0 12px 12px;
+  min-height: 0;
+  overflow: hidden;
+  justify-items: stretch;
+  align-items: stretch;
+  align-content: start;
+  justify-content: start;
+}
+html.oneira-phone .community-feed-aside {
+  display: none;
+}
+html.oneira-phone .community-feed-head,
+html.oneira-phone .community-feed-composer,
+html.oneira-phone .community-feed-list-bar,
+html.oneira-phone .community-feed-scroll {
+  grid-column: 1;
+  width: 100%;
+  max-width: none;
+  justify-self: stretch;
+}
+html.oneira-phone .community-feed-head {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+  margin: 0;
+  padding: 15px 0 0;
+  border-bottom: 0;
+  text-align: left;
+}
+html.oneira-phone .community-feed-head .community-list-title {
+  font-size: 22px;
+  margin: 0;
+  text-align: left;
+}
+html.oneira-phone .community-feed-head .community-list-help {
+  display: block;
+  margin: 4px 0 0;
+  text-align: left;
+}
+html.oneira-phone .community-feed-search {
+  display: none;
+}
+html.oneira-phone .community-feed-search.is-open {
+  display: flex;
+  flex: 1 1 100%;
+  width: 100%;
+  max-width: none;
+  margin-top: 8px;
+}
+html.oneira-phone .community-feed-composer {
+  grid-row: 2;
+  display: block;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: default;
+}
+html.oneira-phone .community-feed-composer:hover {
+  border: 0;
+  outline: none;
+}
+html.oneira-phone .community-feed-composer .community-post-face,
+html.oneira-phone .community-feed-composer-copy {
+  display: none;
+}
+html.oneira-phone .community-create-post,
+html.oneira-phone #community-create-post.community-create-post {
+  display: flex;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  height: 40px;
+  margin: 0;
+  border-radius: 8px;
+}
+html.oneira-phone .community-post-foot:not(.community-post-foot-thread) {
+  gap: 0;
+  padding: 4px 2px 6px;
+  justify-content: space-around;
+}
+html.oneira-phone .community-post-card {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: 100%;
+}
+html.oneira-phone .community-post-foot-thread {
+  gap: 0;
+  padding: 4px 8px 8px;
+  justify-content: flex-start;
+  flex: 0 0 auto;
+}
+html.oneira-phone .community-post-detail-comments {
+  padding: 8px 12px 12px;
+}
+html.oneira-phone .community-post-acts-main {
+  display: contents;
+}
+html.oneira-phone .community-post-act {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  padding: 0 2px;
+  gap: 4px;
+}
+html.oneira-phone .community-post-act[aria-label="Share"] {
+  margin-left: 0;
+}
+html.oneira-phone .community-feed-list-bar {
+  grid-row: 3;
+}
+html.oneira-phone .community-feed-scroll {
+  grid-row: 4;
+  min-height: 0;
+  overflow-y: auto;
+}
+html.oneira-phone #community-pane-garterphone .community-band-title {
+  display: none;
+}
+html.oneira-phone .community-phone-landing {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 12px 12px;
+}
+html.oneira-phone .community-phone-landing > .community-phone-space:not(.community-phone-topics-slot) {
+  display: none;
+}
+html.oneira-phone .community-phone-landing .community-phone-topics-slot {
+  flex: 0 0 auto;
+  min-height: 0;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+html.oneira-phone .community-garter-body {
+  flex: 0 0 auto;
+  justify-content: flex-start;
+  padding: 0 0 16px;
+}
+html.oneira-phone .community-phone-topics {
+  align-items: stretch;
+  width: 100%;
+}
+html.oneira-phone #community-pane-room-chat,
+html.oneira-phone #community-pane-phone-chat {
+  min-height: 0;
+  overflow: hidden;
+}
+html.oneira-phone .community-room-chat-body {
+  min-height: 0;
+}
+html.oneira-phone .server-members-page,
+html.oneira-phone .server-invites-page,
+html.oneira-phone .server-bans-page,
+html.oneira-phone .server-emojis-page,
+html.oneira-phone .server-audit-page {
+  min-height: 0;
+}
+html.oneira-phone .server-members-page,
+html.oneira-phone .server-invites-page,
+html.oneira-phone .server-bans-page,
+html.oneira-phone .server-emojis-page,
+html.oneira-phone .server-audit-page {
+  width: 100%;
+  max-width: none;
+  padding: 0 0 24px;
+}
+html.oneira-phone #server-settings-members .server-settings-page-title,
+html.oneira-phone #server-settings-invites .server-settings-page-title,
+html.oneira-phone #server-settings-bans .server-settings-page-title,
+html.oneira-phone #server-settings-emojis .server-settings-page-title,
+html.oneira-phone #server-settings-stickers .server-settings-page-title,
+html.oneira-phone #server-settings-audit .server-settings-page-title {
+  margin: 0 0 12px;
+}
+html.oneira-phone .server-members-channel-list-row,
+html.oneira-phone .server-members-toolbar,
+html.oneira-phone .server-members-table-wrap,
+html.oneira-phone .server-invites-toolbar,
+html.oneira-phone .server-invites-table-wrap,
+html.oneira-phone .server-bans-toolbar,
+html.oneira-phone .server-bans-list-wrap,
+html.oneira-phone .server-emojis-toolbar,
+html.oneira-phone .server-emojis-table-wrap,
+html.oneira-phone .server-audit-toolbar,
+html.oneira-phone .server-audit-table-wrap {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+html.oneira-phone .server-members-search,
+html.oneira-phone .server-bans-search,
+html.oneira-phone .server-emojis-search,
+html.oneira-phone .server-audit-search {
+  flex: 1 1 100%;
+  width: 100%;
+  max-width: none;
+}
+html.oneira-phone .server-emojis-table-wrap {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+html.oneira-phone .server-emojis-table {
+  min-width: 560px;
+}
+html.oneira-phone .server-roles-page,
+html.oneira-phone .server-roles-page:has(#server-roles-review:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+  gap: 12px;
+}
+html.oneira-phone .server-roles-main {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+html.oneira-phone .server-roles-layout {
+  display: block;
+  width: 100%;
+  gap: 0;
+}
+html.oneira-phone .server-roles-rail {
+  flex: none;
+  width: 100%;
+  max-width: none;
+  position: static;
+}
+html.oneira-phone .server-roles-list {
+  max-height: none;
+  overflow: visible;
+}
+html.oneira-phone .server-role-item {
+  padding: 12px 10px;
+}
+html.oneira-phone .server-roles-editor {
+  display: none;
+  width: 100%;
+  max-width: none;
+}
+html.oneira-phone .server-roles-page.is-role-editor .server-roles-rail,
+html.oneira-phone .server-roles-page.is-role-editor > .server-roles-main > .server-settings-page-title {
+  display: none;
+}
+html.oneira-phone .server-roles-page.is-role-editor .server-roles-editor {
+  display: block;
+}
+html.oneira-phone .server-roles-page.is-role-editor #server-roles-back {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 4px 0 16px;
+}
+html.oneira-phone #server-roles-review:not([hidden]) {
+  position: sticky;
+  bottom: 0;
+  top: auto;
+  height: auto;
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-end;
+  padding: 8px 0 0;
+  background: var(--bg);
+  z-index: 2;
+}
+html.oneira-phone .server-roles-review-card {
+  width: 100%;
+  max-height: 36vh;
+}
+html.oneira-phone #announcements-composer-bar {
+  margin: 14px;
+  padding: 9px 14px;
+}
+html.oneira-phone #announcements-composer-bar #announce-composer-default {
+  gap: 8px;
+  align-items: stretch;
+}
+html.oneira-phone #announcements-composer-bar .announce-composer-search,
+html.oneira-phone #announcements-composer-bar #announce-follower-count {
+  display: none !important;
+}
+html.oneira-phone #announcements-composer-bar #announce-follow-btn,
+html.oneira-phone #announcements-composer-bar #announce-new-post-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 6px 12px;
+}
+html.oneira-phone #announcements-composer-bar #announce-follow-btn {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+html.oneira-phone #announce-comments-overlay {
+  padding: 12px;
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+html.oneira-phone #announce-comments-modal {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  max-height: 100%;
+  min-height: 0;
+  border-radius: 16px;
+  border-color: var(--accent-submenu);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  background: var(--panel);
+}
+html.oneira-phone .announce-comments-modal-head {
+  display: none;
+}
+html.oneira-phone .announce-comments-detail-post {
+  flex: 0 1 auto;
+  max-height: 50cqh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--panel);
+  border-bottom: 0;
+}
+html.oneira-phone .announce-comments-snippet-top {
+  flex: 0 0 auto;
+  padding: 12px 16px;
+  background: var(--rail);
+  border-bottom: 1px solid var(--border);
+}
+html.oneira-phone .announce-comments-snippet-close {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  font-size: 22px;
+  color: var(--text-dim);
+  margin-left: auto;
+}
+html.oneira-phone .announce-comments-snippet-title {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+}
+html.oneira-phone .announce-comments-snippet {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 10px 20px 12px;
+  overflow: auto;
+  background: var(--panel);
+}
+html.oneira-phone .announce-comments-snippet:empty {
+  padding: 0;
+  flex: 0 0 auto;
+}
+html.oneira-phone .announce-comments-snippet-body {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  white-space: pre-wrap;
+}
+html.oneira-phone .announce-comments-snippet-react {
+  flex: 0 0 auto;
+  padding: 0 16px 12px;
+  background: var(--panel);
+}
+html.oneira-phone .announce-comments-thread-line {
+  display: block;
+  flex: 0 0 auto;
+  height: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+html.oneira-phone .announce-comments-detail-comments {
+  flex: 0 1 auto;
+  max-height: 50cqh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 8px 12px 12px;
+  gap: 8px;
+  background: var(--rail);
+}
+html.oneira-phone #announce-comments-overlay .announce-comment-composer {
+  margin: 0;
+  padding: 0;
+  border-top: 0;
+  order: 0;
+}
+html.oneira-phone .announce-comments-pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  order: 1;
+  gap: 10px;
+}
+html.oneira-phone #announce-comments-empty {
+  margin: 0;
+}
+html.oneira-phone #announce-comments-list {
+  gap: 10px;
+}
+html.oneira-phone #announce-comments-overlay .announce-comment {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-alt);
+}
+html.oneira-phone #announce-comments-overlay .announce-comment + .announce-comment {
+  border-top: 1px solid var(--border);
+}
+html.oneira-phone #announce-composer-editing .announce-composer-editing-footer,
+html.oneira-phone .announce-post .announce-composer-editing-footer {
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 10px;
+}
+html.oneira-phone #announce-composer-editing .announce-composer-tools,
+html.oneira-phone .announce-post .announce-composer-tools {
+  display: contents;
+}
+html.oneira-phone #announce-composer-editing #announce-composer-emoji-btn,
+html.oneira-phone .announce-post .announce-composer-editing-footer .composer-icon-btn {
+  order: 1;
+}
+html.oneira-phone #announce-composer-editing #announcement-post-btn,
+html.oneira-phone .announce-post .announce-composer-editing-footer .pill-btn {
+  order: 2;
+  margin-left: auto;
+}
+html.oneira-phone #announce-composer-editing .announce-composer-settings,
+html.oneira-phone .announce-post .announce-composer-settings {
+  order: 3;
+  flex: 1 0 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+html.oneira-phone #announce-composer-editing .announce-notify-all,
+html.oneira-phone .announce-post .announce-notify-all {
+  margin-left: 0;
+  width: 100%;
+  justify-content: space-between;
+  white-space: normal;
+}
+html.oneira-phone .doc-channel-grid {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+html.oneira-phone .doc-channel-card {
+  width: 100%;
+}
+html.oneira-phone .media-channel-page {
+  padding: 12px 16px 32px;
+}
+html.oneira-phone .media-channel-read-title {
+  font-size: 18px;
+  margin-bottom: 10px;
+}
+html.oneira-phone .media-channel-page .cluster-header {
+  font-size: 13px;
+}
+html.oneira-phone .media-channel-read-body {
+  font-size: 14px;
+  line-height: 1.45;
+}
+html.oneira-phone #schedule-view {
+  min-height: 0;
+  overflow: hidden;
+}
+html.oneira-phone .schedule-head {
+  grid-template-columns: 40px 28px minmax(0, 1fr) 28px;
+}
+html.oneira-phone .schedule-zone {
+  padding: 8px 2px;
+  font-size: 10px;
+}
+html.oneira-phone .schedule-scroll {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+  touch-action: none;
+}
+html.oneira-phone .schedule-sheet {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  grid-template-columns: 40px 12px minmax(0, 1fr) 12px;
+  grid-template-rows: repeat(12, minmax(0, 1fr));
+}
+html.oneira-phone .schedule-hour-label {
+  transform: none;
+  align-self: start;
+  font-size: 10px;
+  margin-right: 4px;
+  margin-top: 2px;
+}
+html.oneira-phone .schedule-day {
+  touch-action: none;
+}
+html.oneira-phone .schedule-day-title {
+  font-size: 14px;
+}
+html.oneira-phone .schedule-day-sub {
+  font-size: 11px;
+}
+html.oneira-phone #voice-view {
+  flex-direction: column;
+  min-height: 0;
+}
+html.oneira-phone #voice-controls {
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 12px 16px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+html.oneira-phone .voice-ctrl {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  order: 4;
+}
+html.oneira-phone #voice-ctrl-camera { order: 1; }
+html.oneira-phone #voice-ctrl-mute { order: 2; }
+html.oneira-phone #voice-ctrl-screen { order: 3; }
+html.oneira-phone #voice-ctrl-settings { order: 4; }
+html.oneira-phone #voice-ctrl-chat {
+  display: inline-flex;
+  order: 5;
+}
+html.oneira-phone #voice-ctrl-leave {
+  order: 6;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+}
+html.oneira-phone .voice-leave-icon {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+html.oneira-phone .voice-leave-label { display: none; }
+html.oneira-phone #voice-stage:not(.is-streaming),
+html.oneira-phone #voice-lobby-people {
+  --voice-tile-gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: calc((100% - (3 * var(--voice-tile-gap))) / 4);
+  gap: var(--voice-tile-gap);
+  align-content: start;
+  align-items: stretch;
+  justify-content: stretch;
+  justify-items: stretch;
+  overflow: auto;
+  padding: 12px;
+}
+html.oneira-phone #voice-stage:not(.is-streaming) .voice-tile,
+html.oneira-phone #voice-lobby-people .voice-tile {
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  aspect-ratio: auto;
+  min-width: 0;
+  min-height: 0;
+}
+html.oneira-phone #voice-stage:not(.is-streaming) .voice-tile-face,
+html.oneira-phone #voice-lobby-people .voice-tile-face {
+  width: min(96px, 52%);
+  height: auto;
+  aspect-ratio: 1;
+}
+html.oneira-phone #voice-chat {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  flex: none;
+  z-index: 5;
+  border-left: 0;
+}
+html.oneira-phone #voice-chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 700;
+}
+html.oneira-phone #voice-lobby-bar .voice-ctrl {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+html.oneira-phone #view-settings {
+  flex-direction: column;
+  min-height: 0;
+}
+html.oneira-phone #view-settings .settings-pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: none;
+  padding: 12px 16px max(40px, env(safe-area-inset-bottom));
+  align-items: stretch;
+}
+html.oneira-phone #view-settings .settings-pane > * {
+  max-width: none;
+}
+html.oneira-phone #view-settings .settings-block {
+  max-width: none;
+  margin: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+html.oneira-phone #view-settings .settings-block-title {
+  font-size: 20px;
+  margin: 4px 2px 16px;
+}
+html.oneira-phone #view-settings .settings-subblock {
+  margin: 0 0 20px;
+}
+html.oneira-phone #view-settings .settings-subblock-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 0 4px 8px;
+}
+html.oneira-phone #view-settings .settings-card {
+  display: block;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin: 0;
+}
+html.oneira-phone #view-settings .settings-card .settings-row {
+  gap: 10px;
+  width: 100%;
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--border);
+}
+html.oneira-phone #view-settings .settings-card .settings-row:last-child {
+  border-bottom: none;
+}
+html.oneira-phone #view-settings .settings-row-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+html.oneira-phone #view-settings .settings-row.has-desc {
+  align-items: center;
+}
+html.oneira-phone #view-settings .settings-row-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+html.oneira-phone #view-settings .settings-row.has-desc .settings-row-label {
+  flex: none;
+  display: block;
+}
+html.oneira-phone #view-settings .settings-row-desc {
+  margin-top: 4px;
+}
+html.oneira-phone #view-settings .settings-row-value {
+  flex: 0 1 auto;
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  color: var(--text-dim);
+}
+html.oneira-phone #view-settings .settings-row-chevron {
+  color: var(--text-dim);
+  font-size: 16px;
+}
+html.oneira-phone #view-settings .settings-row-link:hover {
+  background: transparent;
+}
+html.oneira-phone #view-settings .settings-back {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 4px 4px 16px;
+}
+html.oneira-phone #view-settings .settings-blurb {
+  margin: 0 4px 16px;
+}
+html.oneira-phone #view-settings .settings-card .device-row {
+  padding: 12px;
+  margin: 0;
+  border-bottom: 1px solid var(--border);
+}
+html.oneira-phone #view-settings .settings-card .device-row:last-child {
+  border-bottom: none;
+}
+html.oneira-phone #view-settings .settings-card .device-icon {
+  background: var(--rail);
+}
+html.oneira-phone #view-settings .settings-danger-btn {
+  width: 100%;
+}
+html.oneira-phone #view-settings .settings-block.has-sections > .settings-subblock {
+  margin: 0 0 20px;
+  padding: 0;
+  border-top: none;
+}
+html.oneira-phone #view-settings .settings-block.has-sections > .settings-subblock > .settings-subblock-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 0 4px 8px;
+}
+html.oneira-phone #view-settings .settings-block.has-sections .settings-opt,
+html.oneira-phone #view-settings .settings-block.has-sections .appearance-color-row,
+html.oneira-phone #view-settings .settings-block.has-sections .settings-block-row {
+  padding: 14px 12px;
+}
+html.oneira-phone #view-settings .settings-subblock > .settings-opt-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 4px 4px 8px;
+}
+html.oneira-phone #view-settings .settings-subblock > .settings-opt-desc {
+  margin: 0 4px 8px;
+}
+html.oneira-phone #view-settings .settings-notify-heading {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 16px 4px 8px;
+}
+html.oneira-phone #view-settings .settings-opt-divider {
+  height: 0;
+  margin: 4px 0 0;
+  background: transparent;
+}
+html.oneira-phone #view-settings .settings-opt,
+html.oneira-phone #view-settings .appearance-color-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 4px;
+  align-items: start;
+  width: 100%;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin: 0 0 10px;
+  padding: 14px 12px;
+}
+html.oneira-phone #view-settings .settings-subblock > .settings-opt:has(+ .settings-opt),
+html.oneira-phone #view-settings .settings-subblock > .appearance-color-row:has(+ .appearance-color-row),
+html.oneira-phone #view-settings .settings-subblock > .settings-opt:has(+ .appearance-color-row),
+html.oneira-phone #view-settings .settings-subblock > .appearance-color-row:has(+ .settings-opt),
+html.oneira-phone #view-settings .settings-subblock > .settings-opt:has(+ .a11y-ticks),
+html.oneira-phone #view-settings .settings-subblock > .settings-opt:has(+ .a11y-slider),
+html.oneira-phone #view-settings .settings-subblock > .settings-opt:has(+ .settings-slider) {
+  margin-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+html.oneira-phone #view-settings .settings-subblock > .settings-opt + .settings-opt,
+html.oneira-phone #view-settings .settings-subblock > .appearance-color-row + .appearance-color-row,
+html.oneira-phone #view-settings .settings-subblock > .settings-opt + .appearance-color-row,
+html.oneira-phone #view-settings .settings-subblock > .appearance-color-row + .settings-opt {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top: none;
+  box-shadow: inset 0 1px 0 var(--border);
+}
+html.oneira-phone #view-settings .settings-opt-text,
+html.oneira-phone #view-settings .appearance-color-row .settings-opt-text {
+  grid-column: 1;
+  min-width: 0;
+}
+html.oneira-phone #view-settings .settings-opt-title,
+html.oneira-phone #view-settings .settings-opt-desc,
+html.oneira-phone #view-settings .settings-note {
+  padding-right: 0;
+  max-width: none;
+}
+html.oneira-phone #view-settings .settings-opt-control,
+html.oneira-phone #view-settings .appearance-color-control {
+  grid-column: 2;
+  grid-row: 1;
+  position: static;
+  width: auto;
+  max-width: none;
+  top: auto;
+  right: auto;
+  padding-top: 0;
+  z-index: auto;
+}
+html.oneira-phone #view-settings .settings-opt:has(.settings-select),
+html.oneira-phone #view-settings .settings-opt:has(.ghost-btn),
+html.oneira-phone #view-settings .settings-opt:has(.settings-danger-btn),
+html.oneira-phone #view-settings .settings-opt:has(.settings-keybind-combo) {
+  position: static;
+  grid-template-columns: minmax(0, 1fr);
+}
+html.oneira-phone #view-settings .settings-opt:has(.settings-select) .settings-opt-control,
+html.oneira-phone #view-settings .settings-opt:has(.ghost-btn) .settings-opt-control,
+html.oneira-phone #view-settings .settings-opt:has(.settings-danger-btn) .settings-opt-control,
+html.oneira-phone #view-settings .settings-opt:has(.settings-keybind-combo) .settings-opt-control {
+  grid-column: 1;
+  grid-row: auto;
+  width: 100%;
+  margin-top: 8px;
+}
+html.oneira-phone #view-settings .settings-opt:has(.settings-select) .settings-select {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+html.oneira-phone #view-settings .settings-opt:has(.ghost-btn) .ghost-btn,
+html.oneira-phone #view-settings .settings-opt:has(.settings-row-btn) .settings-row-btn {
+  width: 100%;
+}
+html.oneira-phone #view-settings .settings-radio-list {
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 4px 12px;
+  margin: 0 0 12px;
+}
+html.oneira-phone #view-settings .settings-radio {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+html.oneira-phone #view-settings .settings-radio:last-child {
+  border-bottom: none;
+}
+html.oneira-phone #view-settings .settings-related-wrap {
+  margin-top: 12px;
+}
+html.oneira-phone #view-settings .settings-related {
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+html.oneira-phone #view-settings .settings-language-pick {
+  width: 100%;
+  background: var(--panel-alt);
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin: 0 0 10px;
+}
+html.oneira-phone #view-settings .settings-game-row,
+html.oneira-phone #view-settings .settings-empty-card,
+html.oneira-phone #view-settings .placeholder-panel {
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 12px;
+}
+html.oneira-phone #view-settings .a11y-block > .settings-subblock + .settings-subblock {
+  border-top: 1px solid var(--border);
+  margin-top: 8px;
+  padding-top: 18px;
+}
+html.oneira-phone #view-settings .a11y-preview {
+  position: static;
+  z-index: auto;
+  padding: 0 0 8px;
+  margin: 0 0 8px;
+}
+html.oneira-phone #view-settings .a11y-preview-window {
+  padding: 8px 10px;
+  gap: 8px;
+}
+html.oneira-phone #view-settings .a11y-preview-members,
+html.oneira-phone #view-settings .a11y-preview-toggle {
+  display: none;
+}
+html.oneira-phone #view-settings .a11y-preview-cluster + .a11y-preview-cluster {
+  margin-top: 8px;
+}
+html.oneira-phone #view-settings .a11y-preview-gif {
+  width: 88px;
+  height: 40px;
+  margin-top: 6px;
+}
+html.oneira-phone #view-settings .a11y-preview-btn {
+  margin-top: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+}
+html.oneira-phone #view-settings .settings-subblock > .a11y-ticks {
+  background: var(--panel-alt);
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  margin: 0;
+  padding: 6px 12px 0;
+  font-size: 10px;
+}
+html.oneira-phone #view-settings .a11y-ticks span {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
+}
+html.oneira-phone #view-settings .a11y-ticks span:not(:first-child):not(:last-child) {
+  font-size: 0;
+  color: transparent;
+}
+html.oneira-phone #view-settings .settings-subblock > .a11y-slider,
+html.oneira-phone #view-settings .settings-subblock > .settings-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--panel-alt);
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
+  margin: 0 0 10px;
+  padding: 0 12px;
+  height: 28px;
+  width: 100%;
+}
+html.oneira-phone #view-settings input.a11y-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+}
+html.oneira-phone #view-settings input.a11y-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+html.oneira-phone #view-settings input.a11y-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+}
+html.oneira-phone #view-settings input.a11y-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+html.oneira-phone #view-settings .settings-filter-grid {
+  flex-direction: column;
+  gap: 8px;
+}
+html.oneira-phone #view-settings .settings-filter-cats {
+  flex: none;
+  width: 100%;
+  flex-direction: row;
+  overflow-x: auto;
+}
+html.oneira-phone #view-settings .settings-callout {
+  flex-wrap: wrap;
+}
+html.oneira-phone #view-settings .settings-callout .settings-row-btn {
+  margin-left: 0;
+  width: 100%;
+}
+html.oneira-phone #view-settings .settings-keybind-labels,
+html.oneira-phone #view-settings .settings-keybind-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+html.oneira-phone #view-settings .a11y-preview {
+  background: var(--bg);
+}
+html.oneira-phone .settings-form-overlay {
+  box-sizing: border-box;
+  padding: 12px;
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+html.oneira-phone .settings-form {
+  width: 100%;
+  max-width: none;
+}
+html.oneira-phone .profile-opt.feedback-opt {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  max-height: 100%;
+}
+html.oneira-phone .feedback-opt .profile-opt-bottom {
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, auto);
+  gap: 8px;
+  padding: 0 10px;
+}
+html.oneira-phone .feedback-opt .profile-opt-bottom > button {
+  min-width: 0;
+}
+html.oneira-phone #emoji-picker {
+  left: 0;
+  right: 0;
+  top: auto;
+  bottom: 0;
+  width: 100%;
+  max-width: none;
+  height: var(--emoji-sheet-h);
+  max-height: var(--emoji-sheet-h);
+  border: 0;
+  border-radius: 12px 12px 0 0;
+  box-shadow: none;
+  box-sizing: border-box;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+html.oneira-phone.oneira-phone-emoji #composer,
+html.oneira-phone.oneira-phone-emoji #channel-composer,
+html.oneira-phone.oneira-phone-emoji #community-room-chat-compose,
+html.oneira-phone.oneira-phone-emoji #community-phone-compose {
+  margin-bottom: var(--emoji-sheet-h);
+  padding-bottom: 8px;
+}
+html.oneira-phone #emoji-picker-handle {
+  display: block;
+  flex: 0 0 auto;
+  width: 100%;
+  height: 20px;
+  position: relative;
+  touch-action: none;
+  cursor: grab;
+}
+html.oneira-phone #emoji-picker-handle::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  margin-left: -18px;
+  border-radius: 999px;
+  background: var(--border);
+}
+html.oneira-phone .emoji-picker-top {
+  position: relative;
+  padding-top: 4px;
+}
+html.oneira-phone .emoji-picker-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+html.oneira-phone #emoji-picker .emoji-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  order: 2;
+  height: 36px;
+  border-radius: 999px;
+  border-bottom: none;
+  font-size: 14px;
+  font-weight: 700;
+}
+html.oneira-phone #emoji-picker .emoji-tab[data-tab="emoji"] { order: 1; }
+html.oneira-phone #emoji-picker .emoji-tab[data-tab="gifs"] { order: 2; }
+html.oneira-phone #emoji-picker .emoji-tab[data-tab="stickers"] { order: 3; }
+html.oneira-phone #emoji-picker .emoji-tab.active {
+  background: var(--text);
+  color: var(--bg);
+  border-bottom: none;
+}
+html.oneira-phone #emoji-picker .emoji-add-btn {
+  display: none;
+}
+html.oneira-phone .emoji-picker-body {
+  flex-direction: column;
+  min-height: 0;
+}
+html.oneira-phone #emoji-picker-main,
+html.oneira-phone #emoji-gif-pane {
+  order: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+html.oneira-phone #emoji-picker.is-gifs #emoji-cat-rail {
+  display: none;
+}
+html.oneira-phone #emoji-cat-rail {
+  order: 2;
+  flex: 0 0 auto;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  width: 100%;
+  height: 52px;
+  border-right: none;
+  border-top: 1px solid var(--border);
+  padding: 6px 8px;
+  gap: 4px;
+  scrollbar-width: thin;
+}
+html.oneira-phone .emoji-rail-close {
+  display: flex;
+  position: sticky;
+  right: 0;
+  margin-left: auto;
+  background: var(--rail);
+  z-index: 1;
+}
+html.oneira-phone #emoji-picker-footer {
+  display: none;
+}
+html.oneira-phone #emoji-picker .emoji-grid {
+  grid-template-columns: repeat(8, 1fr);
+}
+html.oneira-phone #emoji-picker.is-stickers .emoji-grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+html.oneira-phone .composer-icon-btn svg {
+  display: block;
+  margin: auto;
+}
+html.oneira-phone #community-settings-overlay {
+  box-sizing: border-box;
+  padding: 0;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  overflow: hidden;
+  align-items: stretch;
+  justify-content: stretch;
+}
+html.oneira-phone #community-settings-overlay[hidden] {
+  display: none;
+}
+html.oneira-phone #community-settings-card {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+html.oneira-phone #community-settings-nav {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-right: none;
+  border-bottom: 1px solid var(--border);
+  padding: 8px 10px;
+  gap: 6px;
+}
+html.oneira-phone #community-settings-nav .settings-nav-item {
+  width: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+html.oneira-phone #community-settings-main {
+  padding: 16px 14px max(24px, env(safe-area-inset-bottom));
+  align-items: stretch;
+}
+html.oneira-phone #community-settings-main > * {
+  max-width: none;
+}
+html.oneira-phone #community-settings-page-title {
+  font-size: 20px;
+  margin: 0 0 14px;
+}
+html.oneira-phone #community-settings-card .settings-block {
+  max-width: none;
+  margin: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+html.oneira-phone #community-settings-card .settings-subblock {
+  margin: 0 0 20px;
+}
+html.oneira-phone #community-settings-card .settings-subblock-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 0 4px 8px;
+}
+html.oneira-phone #community-settings-card .settings-opt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 4px;
+  align-items: start;
+  width: 100%;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin: 0 0 10px;
+  padding: 14px 12px;
+}
+html.oneira-phone #community-settings-card .settings-opt-text {
+  grid-column: 1;
+  min-width: 0;
+}
+html.oneira-phone #community-settings-card .settings-opt-title,
+html.oneira-phone #community-settings-card .settings-opt-desc,
+html.oneira-phone #community-settings-card .settings-note {
+  padding-right: 0;
+  max-width: none;
+}
+html.oneira-phone #community-settings-card .settings-opt-control {
+  grid-column: 2;
+  grid-row: 1;
+  position: static;
+  width: auto;
+  max-width: none;
+  top: auto;
+  right: auto;
+  padding-top: 0;
+  z-index: auto;
+}
+html.oneira-phone #community-settings-card .settings-opt:has(.settings-select) {
+  position: static;
+  grid-template-columns: minmax(0, 1fr);
+}
+html.oneira-phone #community-settings-card .settings-opt:has(.settings-select) .settings-opt-control {
+  grid-column: 1;
+  grid-row: auto;
+  width: 100%;
+  margin-top: 8px;
+}
+html.oneira-phone #community-settings-card .settings-opt:has(.settings-select) .settings-select {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+html.oneira-phone #community-settings-card .community-filter-add-row {
+  width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+html.oneira-phone #community-settings-card .community-filter-add-row .community-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+html.oneira-phone #community-settings-card .community-filter-pills {
+  min-width: 0;
+}
+html.oneira-phone #server-settings-overlay,
+html.oneira-phone #channel-settings-overlay {
+  position: fixed;
+  inset: 0;
+  top: 0;
+  z-index: 950;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--bg);
+  border: 0;
+  box-shadow: none;
+}
+html.oneira-phone #server-settings-overlay[hidden],
+html.oneira-phone #channel-settings-overlay[hidden] {
+  display: none !important;
+}
+html.oneira-phone #server-settings-index,
+html.oneira-phone #channel-settings-index {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 100%;
+  min-height: 0;
+  padding: 10px 12px 8px;
+  padding-right: 52px;
+  border-right: none;
+  border-bottom: 1px solid var(--border);
+}
+html.oneira-phone #server-settings-index-label,
+html.oneira-phone #channel-settings-index-label {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+  padding: 2px 4px 10px;
+  white-space: nowrap;
+}
+html.oneira-phone #server-settings-nav,
+html.oneira-phone #channel-settings-nav {
+  flex: 0 0 auto;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  min-height: 0;
+  gap: 6px;
+}
+html.oneira-phone #server-settings-index .server-settings-nav-item,
+html.oneira-phone #channel-settings-index .server-settings-nav-item {
+  width: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+html.oneira-phone #channel-settings-delete {
+  display: none !important;
+}
+html.oneira-phone #server-settings-index-foot {
+  display: none !important;
+}
+html.oneira-phone #server-settings-overview-danger:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+html.oneira-phone #server-settings-overview-danger .server-settings-nav-item,
+html.oneira-phone #channel-settings-overview-danger .server-settings-nav-item {
+  width: 100%;
+  flex: 0 0 auto;
+}
+html.oneira-phone #channel-settings-overview-danger {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+html.oneira-phone #channel-settings-permissions .channel-perms-layout {
+  display: block;
+  min-height: 0;
+  margin-top: 8px;
+}
+html.oneira-phone #channel-settings-permissions .channel-perms-roles {
+  flex: none;
+  width: 100%;
+  max-width: none;
+}
+html.oneira-phone #channel-settings-permissions .channel-perms-role-list {
+  overflow: visible;
+  max-height: none;
+}
+html.oneira-phone #channel-settings-permissions .channel-perms-role-row {
+  padding: 12px 8px;
+}
+html.oneira-phone #channel-settings-permissions .channel-perms-editor {
+  display: none;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+html.oneira-phone #channel-settings-permissions.is-perm-editor > .server-settings-page-title,
+html.oneira-phone #channel-settings-permissions.is-perm-editor > .server-settings-help,
+html.oneira-phone #channel-settings-permissions.is-perm-editor .channel-perms-roles {
+  display: none;
+}
+html.oneira-phone #channel-settings-permissions.is-perm-editor .channel-perms-editor {
+  display: flex;
+}
+html.oneira-phone #channel-settings-permissions.is-perm-editor #channel-settings-perms-back {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 4px 0 16px;
+}
+html.oneira-phone .server-settings-index-divider {
+  display: none;
+}
+html.oneira-phone #server-settings-main,
+html.oneira-phone #channel-settings-main {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 14px max(24px, env(safe-area-inset-bottom));
+}
+html.oneira-phone #server-settings-overlay .server-settings-page,
+html.oneira-phone #channel-settings-overlay .server-settings-page {
+  max-width: none;
+  padding: 0 0 32px;
+}
+html.oneira-phone #server-settings-overlay .server-settings-page-title,
+html.oneira-phone #channel-settings-overlay .server-settings-page-title {
+  font-size: 20px;
+  margin: 0 0 14px;
+}
+html.oneira-phone #server-settings-close,
+html.oneira-phone #channel-settings-close {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: 12px;
+  z-index: 960;
+}
+html.oneira-phone #server-settings-close span:last-child,
+html.oneira-phone #channel-settings-close span:last-child {
+  display: none;
+}
+html.oneira-phone #server-settings-overlay .server-settings-help,
+html.oneira-phone #channel-settings-overlay .server-settings-help,
+html.oneira-phone #server-settings-overlay .server-settings-field-title,
+html.oneira-phone #channel-settings-overlay .server-settings-field-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html.oneira-phone #server-settings-overlay .server-settings-input,
+html.oneira-phone #channel-settings-overlay .server-settings-input,
+html.oneira-phone #server-settings-overlay .server-settings-textarea,
+html.oneira-phone #channel-settings-overlay .server-settings-textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  font-size: 16px;
+  field-sizing: fixed;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+html.oneira-phone #server-settings-overlay .server-settings-textarea,
+html.oneira-phone #channel-settings-overlay .server-settings-textarea {
+  min-height: 7.5em;
+}
+html.oneira-phone #server-settings-overlay .server-settings-avatar-row,
+html.oneira-phone #server-settings-overlay .server-settings-banner-actions,
+html.oneira-phone #channel-settings-overlay .server-settings-name-actions {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+html.oneira-phone #server-settings-overlay .server-settings-url-row {
+  flex-wrap: nowrap;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+html.oneira-phone #server-settings-overlay .server-settings-url-prefix {
+  flex: 0 0 auto;
+  font-size: 16px;
+}
+html.oneira-phone #server-settings-overlay .server-settings-url-row .server-settings-input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+html.oneira-phone #server-custom-palette,
+html.oneira-phone #server-custom-pages {
+  flex: 0 0 auto;
+  width: 100%;
+  max-height: 36vh;
+}
+html.oneira-phone #mobile-search-screen {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  flex-direction: column;
+  background: var(--bg);
+  min-width: 0;
+  min-height: 0;
+}
+html.oneira-phone #mobile-search-screen:not([hidden]) {
+  display: flex;
+}
+html.oneira-phone #mobile-search-screen[hidden] {
+  display: none !important;
+}
+html.oneira-phone #mobile-search-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 var(--mobile-bar);
+  min-height: var(--mobile-bar);
+  padding: 6px 10px;
+  padding-left: max(10px, env(safe-area-inset-left));
+  padding-right: max(10px, env(safe-area-inset-right));
+  border-bottom: 1px solid var(--border);
+  background: var(--rail);
+  box-sizing: border-box;
+}
+html.oneira-phone #mobile-search-back,
+html.oneira-phone #mobile-search-filters {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+html.oneira-phone #mobile-search-back {
+  font-size: 28px;
+  line-height: 1;
+}
+html.oneira-phone #mobile-search-shell {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  background: var(--panel);
+  border-color: var(--border);
+}
+html.oneira-phone #mobile-search-input {
+  font-size: 16px;
+}
+html.oneira-phone #mobile-search-chips .chat-search-chip.is-scope {
+  cursor: default;
+}
+html.oneira-phone #mobile-search-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  padding: 0 8px;
+  padding-left: max(8px, env(safe-area-inset-left));
+  padding-right: max(8px, env(safe-area-inset-right));
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  overflow-y: hidden;
+  min-width: 0;
+}
+html.oneira-phone #mobile-search-tabs::-webkit-scrollbar {
+  height: 0;
+  width: 0;
+}
+html.oneira-phone .mobile-search-tab {
+  flex: 0 0 auto;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 10px 10px 8px;
+  margin-bottom: -1px;
+}
+html.oneira-phone .mobile-search-tab.active {
+  color: var(--text);
+  border-bottom-color: var(--text);
+}
+html.oneira-phone .mobile-search-tab:disabled {
+  color: var(--text-dim);
+  opacity: 0.45;
+}
+html.oneira-phone #mobile-search-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 8px 12px;
+}
+html.oneira-phone #mobile-search-body::-webkit-scrollbar {
+  width: 8px;
+}
+html.oneira-phone #mobile-search-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+html.oneira-phone #mobile-search-body::-webkit-scrollbar-thumb {
+  background: var(--text-dim);
+  border-radius: 8px;
+}
+html.oneira-phone #mobile-search-footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+}
+html.oneira-phone #mobile-search-footer[hidden] {
+  display: none !important;
+}
+html.oneira-phone .mobile-search-invite {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 52px;
+  padding: 0 8px;
+  margin-bottom: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+}
+html.oneira-phone .mobile-search-invite-mark {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  line-height: 1;
+}
+html.oneira-phone #mobile-search-shell .search-dropdown {
+  z-index: 20;
+  max-height: min(50vh, 320px);
+}
+html.oneira-phone #party-modal {
+  border: 0;
+  box-shadow: none;
+}
+html.oneira-phone #party-modal-name,
+html.oneira-phone #party-modal-search {
+  font-size: 16px;
+}
+#mobile-left-draw,
+#mobile-left-cols {
+  display: contents;
+}
+#mobile-place-bar,
+#mobile-oneira-bar,
+#mobile-pages-rail,
+#mobile-scrim,
+#mobile-search-screen {
+  display: none;
+}

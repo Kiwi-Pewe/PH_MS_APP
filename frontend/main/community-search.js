@@ -116,6 +116,7 @@ function communitySearchMenu(kind, open) {
   if (!open || typing) {
     nodes.menu.hidden = true;
     nodes.menu.replaceChildren();
+    if (!open && kind === "post" && nodes.shell) nodes.shell.classList.remove("is-open");
     return;
   }
   communitySearchFillMenu(kind);

@@ -50,8 +50,10 @@ import re
 
 BANNER_HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 SERVER_NAME_MAX = 25
+SERVER_ID_LEN = 10
+SERVER_SLUG_MAX = SERVER_ID_LEN
 SERVER_SLUG_RE = re.compile(
-    r"^[A-Za-z](?:[A-Za-z0-9-]{0," + str(max(0, SERVER_NAME_MAX - 2)) + r"}[A-Za-z0-9])$"
+    r"^[A-Za-z](?:[A-Za-z0-9-]{0," + str(max(0, SERVER_SLUG_MAX - 2)) + r"}[A-Za-z0-9])$"
 )
 SERVER_TYPES = {
     "community": "Community",
@@ -578,7 +580,7 @@ def create_server(server_name: Server_create, database: Session = Depends(get_db
     server_id_chars = "234679ACDEFGHJKLMNPQRTUVWXYZ"
 
     while True:
-        test_id = "".join(random.choices(server_id_chars, k=10))
+        test_id = "".join(random.choices(server_id_chars, k=SERVER_ID_LEN))
         id_check = database.query(Servers).filter(Servers.id == test_id).first()
         if not id_check: break
 
@@ -1064,6 +1066,8 @@ async def update_server_url(body: Server_url_update, database: Session = Depends
 
     slug = clean_server_slug(body.slug)
     previous = server_url_slug(server)
+    if slug and previous and previous.lower() == slug.lower():
+        return {"ok": True, "url_slug": previous}
     if not slug:
         server.url_slug = None
         if previous:
@@ -1080,7 +1084,7 @@ async def update_server_url(body: Server_url_update, database: Session = Depends
         return {"ok": True, "url_slug": ""}
 
     if not SERVER_SLUG_RE.fullmatch(slug):
-        raise HTTPException(status_code=400, detail=f"Use 2–{SERVER_NAME_MAX} letters, numbers, or hyphens, starting with a letter.")
+        raise HTTPException(status_code=400, detail=f"Use 2–{SERVER_SLUG_MAX} letters, numbers, or hyphens, starting with a letter.")
     if slug.lower() in RESERVED_SERVER_SLUGS:
         raise HTTPException(status_code=400, detail="That URL is reserved.")
 

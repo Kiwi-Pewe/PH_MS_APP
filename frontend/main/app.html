@@ -2,8 +2,33 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="oneira-build" content="1">
-<base href="/main/">
+<script>
+(function () {
+  var phone = false;
+  try {
+    if (navigator.userAgentData && typeof navigator.userAgentData.mobile === "boolean") {
+      phone = navigator.userAgentData.mobile === true;
+    }
+  } catch (e) {}
+  if (!phone) {
+    var ua = String(navigator.userAgent || "");
+    phone = /iPhone|iPod/i.test(ua) || (/Android/i.test(ua) && /Mobile/i.test(ua));
+  }
+  if (phone) document.documentElement.classList.add("oneira-phone");
+})();
+</script>
+<script>
+(function () {
+  var path = String(location.pathname || "");
+  var marker = "/main/";
+  var at = path.indexOf(marker);
+  var el = document.createElement("base");
+  el.href = at > 0 ? path.slice(0, at) + marker : marker;
+  document.head.appendChild(el);
+})();
+</script>
 <title>Oneira</title>
 <link rel="stylesheet" href="../shared/tokens.css?v=12">
 <script>
@@ -28,8 +53,9 @@
 <link rel="stylesheet" href="../shared/music-player.css?v=3">
 <link rel="stylesheet" href="../shared/embed-frame.css?v=1">
 <link rel="stylesheet" href="../shared/gallery-frame.css?v=1">
-<link rel="stylesheet" href="app.css?v=574">
+<link rel="stylesheet" href="app.css?v=611">
 <link rel="stylesheet" href="news.css?v=11">
+<link rel="stylesheet" href="mobile-shell.css?v=96">
 </head>
 <body>
 
@@ -63,7 +89,24 @@
   </div>
 
   <div id="main-grid">
-
+    <div id="mobile-scrim"></div>
+    <nav id="mobile-pages-rail" aria-label="Pages">
+      <button type="button" class="mobile-page-btn" data-page="messages">Messages</button>
+      <button type="button" class="mobile-page-btn" data-page="profile">Profile</button>
+      <button type="button" class="mobile-page-btn" data-page="communities">Communities<span class="mail-badge" id="mobile-community-phone-tab-badge" hidden></span></button>
+      <button type="button" class="mobile-page-btn" data-page="news">News<span class="mail-badge" id="mobile-news-tab-badge" hidden></span></button>
+      <button type="button" class="mobile-page-btn" data-page="settings">Settings</button>
+    </nav>
+    <div id="mobile-left-draw">
+      <div id="mobile-oneira-bar">
+        <div id="mobile-oneira-brand">ONEIRA</div>
+        <div id="mobile-oneira-actions">
+          <button type="button" id="mobile-pages-btn">Pages</button>
+          <button type="button" id="mobile-mail-btn">Mail<span class="mail-badge" id="mobile-mail-badge" hidden>0</span></button>
+          <button type="button" id="mobile-feedback-btn">Feedback</button>
+        </div>
+      </div>
+      <div id="mobile-left-cols">
     <div id="server-rail">
       <div id="server-rail-main">
       <div class="rail-icon active" id="home-icon" title="Home">Home<span class="icon-badge" id="home-unread-badge">0</span></div>
@@ -221,8 +264,47 @@
         </div>
       </div>
     </div>
+      </div>
+    </div>
 
     <div id="main-panel">
+      <div id="mobile-place-bar">
+        <button type="button" id="mobile-place-back" aria-label="Servers">‹</button>
+        <div id="mobile-place-copy">
+          <span id="mobile-place-title">Feed</span>
+          <span id="mobile-place-meta"></span>
+        </div>
+        <button type="button" id="mobile-place-pins" hidden>Pins</button>
+        <button type="button" id="mobile-place-search" aria-label="Search">Search</button>
+      </div>
+
+      <div id="mobile-search-screen" hidden>
+        <div id="mobile-search-top">
+          <button type="button" id="mobile-search-back" aria-label="Back">‹</button>
+          <div class="chat-search-shell" id="mobile-search-shell">
+            <div class="chat-search-chips" id="mobile-search-chips"></div>
+            <input type="search" id="mobile-search-input" class="chat-search-input" placeholder="Search" autocomplete="off" spellcheck="false">
+          </div>
+          <button type="button" id="mobile-search-filters" aria-label="Filters">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/>
+              <circle fill="currentColor" cx="9" cy="7" r="2.2"/>
+              <circle fill="currentColor" cx="15" cy="12" r="2.2"/>
+              <circle fill="currentColor" cx="11" cy="17" r="2.2"/>
+            </svg>
+          </button>
+        </div>
+        <nav id="mobile-search-tabs">
+          <button type="button" class="mobile-search-tab active" data-search-tab="members">Members</button>
+          <button type="button" class="mobile-search-tab" data-search-tab="media">Media</button>
+          <button type="button" class="mobile-search-tab" data-search-tab="pins">Pins</button>
+          <button type="button" class="mobile-search-tab" data-search-tab="threads" disabled>Threads</button>
+          <button type="button" class="mobile-search-tab" data-search-tab="links">Links</button>
+          <button type="button" class="mobile-search-tab" data-search-tab="files">Files</button>
+        </nav>
+        <div id="mobile-search-body"></div>
+        <div id="mobile-search-footer" hidden></div>
+      </div>
 
       <div class="main-view active" id="view-feed">
         <div class="announce-composer-bar" id="feed-search-bar">
@@ -346,8 +428,9 @@
           <div id="voice-controls">
             <button type="button" class="voice-ctrl" id="voice-ctrl-screen" aria-label="Share screen" title="Share screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 3H3a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h7v2H8v2h8v-2h-2v-2h7a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1zm-1 12H4V5h16v10z"/><path fill="currentColor" d="M11 13V8.4L9.4 10 8 8.6 12 4.6l4 4-1.4 1.4L13 8.4V13h-2z"/></svg></button>
             <button type="button" class="voice-ctrl" id="voice-ctrl-camera" aria-label="Camera" title="Camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg></button>
-            <button type="button" class="voice-ctrl voice-ctrl-leave" id="voice-ctrl-leave">Leave Call</button>
+            <button type="button" class="voice-ctrl voice-ctrl-leave" id="voice-ctrl-leave" aria-label="Leave Call" title="Leave Call"><svg class="voice-leave-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .79-.47 1.5-1.2 1.8-1.28.55-2.47 1.27-3.54 2.15-.39.32-.93.38-1.38.16-.53-.26-.82-.86-.7-1.44C1.9 11.34 6.52 7 12 7s10.1 4.34 11.42 8.49c.12.58-.17 1.18-.7 1.44-.45.22-.99.16-1.38-.16-1.07-.88-2.26-1.6-3.54-2.15-.73-.3-1.2-1.01-1.2-1.8v-3.1C15.15 9.25 13.6 9 12 9z"/></svg><span class="voice-leave-label">Leave Call</span></button>
             <button type="button" class="voice-ctrl" id="voice-ctrl-mute" aria-label="Mute" title="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5-3c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg></button>
+            <button type="button" class="voice-ctrl" id="voice-ctrl-chat" aria-label="Chat" title="Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg></button>
             <button type="button" class="voice-ctrl" id="voice-ctrl-settings" aria-label="Voice settings" title="Voice settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.1 12.9a7.4 7.4 0 0 0 .1-1.9 7.4 7.4 0 0 0-.1-1.9l2-1.6-2-3.4-2.4 1a7.2 7.2 0 0 0-1.6-.9l-.4-2.6h-4l-.4 2.6a7.2 7.2 0 0 0-1.6.9l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0-.1 1.9 7.4 7.4 0 0 0 .1 1.9l-2 1.6 2 3.4 2.4-1c.5.4 1 .7 1.6.9l.4 2.6h4l.4-2.6c.6-.2 1.1-.5 1.6-.9l2.4 1 2-3.4-2-1.6zM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5z"/></svg></button>
             <div id="voice-more" hidden>
               <button type="button" class="voice-more-row" id="voice-more-settings">Voice &amp; Video Settings</button>
@@ -355,11 +438,26 @@
           </div>
           </div>
           <aside id="voice-chat" hidden>
+            <div id="voice-chat-head">
+              <span>Chat</span>
+              <button type="button" class="icon-btn" id="voice-chat-close" title="Close">&times;</button>
+            </div>
             <div id="voice-chat-messages" class="self-right"></div>
             <div class="voice-chat-compose">
-              <textarea id="voice-chat-input" rows="5" placeholder="Message voice" wrap="soft"></textarea>
+              <textarea id="voice-chat-input" rows="5" placeholder="Type Message" wrap="soft"></textarea>
             </div>
           </aside>
+        </div>
+        <div id="voice-lobby" hidden>
+          <div id="voice-lobby-people"></div>
+          <div id="voice-lobby-empty">
+            <div class="voice-lobby-empty-title">No one's here yet</div>
+            <div class="voice-lobby-empty-sub">When you are ready to talk, hop in.</div>
+          </div>
+          <div id="voice-lobby-bar">
+            <button type="button" class="voice-ctrl" id="voice-lobby-mute" aria-label="Mute" title="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5-3c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg></button>
+            <button type="button" class="pill-btn" id="voice-lobby-join">Join Voice</button>
+          </div>
         </div>
         <div id="channel-body">
           <!-- Shown only when no real text channel is selected (a server
@@ -392,7 +490,7 @@
               <button class="composer-icon-btn" id="channel-composer-plus-btn" title="Attach image or video">+</button>
               <div class="composer-field">
                 <div class="composer-highlight" id="channel-composer-highlight" aria-hidden="true"></div>
-                <textarea id="channel-composer-input" placeholder="Type a message" rows="1"></textarea>
+                <textarea id="channel-composer-input" placeholder="Type Message" rows="1"></textarea>
               </div>
               <button class="composer-icon-btn" id="channel-composer-emoji-btn" title="Emoji">🙂</button>
               <button onclick="sendChannelMessage()" id="channel-composer-send-btn">Send</button>
@@ -456,26 +554,28 @@
               <div class="announce-composer-editing-footer">
                 <div class="announce-composer-tools">
                   <button type="button" class="composer-icon-btn" id="announce-composer-emoji-btn" title="Emoji">🙂</button>
-                  <div class="announce-notify-all" id="announce-comments-open">
-                    <span>Comments</span>
-                    <label class="toggle-switch">
-                      <input type="checkbox" id="announce-comments-open-input" checked>
-                      <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                    </label>
-                  </div>
-                  <div class="announce-notify-all" id="announce-notify-all" hidden>
-                    <span>Notify all members</span>
-                    <label class="toggle-switch">
-                      <input type="checkbox" id="announce-notify-all-input">
-                      <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                    </label>
-                  </div>
-                  <div class="announce-notify-all" id="announce-publish" hidden>
-                    <span>Publish</span>
-                    <label class="toggle-switch">
-                      <input type="checkbox" id="announce-publish-input">
-                      <span class="toggle-track"><span class="toggle-thumb"></span></span>
-                    </label>
+                  <div class="announce-composer-settings">
+                    <div class="announce-notify-all" id="announce-comments-open">
+                      <span>Comments</span>
+                      <label class="toggle-switch">
+                        <input type="checkbox" id="announce-comments-open-input" checked>
+                        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                      </label>
+                    </div>
+                    <div class="announce-notify-all" id="announce-notify-all" hidden>
+                      <span>Notify all members</span>
+                      <label class="toggle-switch">
+                        <input type="checkbox" id="announce-notify-all-input">
+                        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                      </label>
+                    </div>
+                    <div class="announce-notify-all" id="announce-publish" hidden>
+                      <span>Publish</span>
+                      <label class="toggle-switch">
+                        <input type="checkbox" id="announce-publish-input">
+                        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                      </label>
+                    </div>
                   </div>
                 </div>
                 <button class="pill-btn" id="announcement-post-btn">Post</button>
@@ -507,7 +607,7 @@
               </div>
               <textarea id="lists-note-input" class="list-note-field" rows="5" maxlength="1000" placeholder="Note" hidden></textarea>
             </div>
-            <button type="button" class="lists-completed-toggle" id="lists-completed-toggle">0 Completed</button>
+            <button type="button" class="lists-completed-toggle is-open" id="lists-completed-toggle" aria-pressed="true">Hide 0 Completed</button>
             <div id="lists-completed" hidden></div>
           </div>
         </div>
@@ -526,6 +626,7 @@
           <div id="schedule-card" class="schedule-card" hidden></div>
         </div>
         <div id="event-page" style="display:none;">
+          <div id="event-page-scrim"></div>
           <div class="event-page-main">
             <h2 id="event-page-title">Event</h2>
             <div class="event-page-rsvp-row">
@@ -644,11 +745,16 @@
         <div id="media-channel-view" style="display:none;">
           <div id="media-channel-grid" class="media-channel-grid"></div>
           <div id="media-channel-page" class="media-channel-page" hidden>
-            <div id="media-channel-stage" class="media-channel-stage"></div>
             <h2 id="media-channel-read-title" class="media-channel-read-title"></h2>
-            <div id="media-channel-author" class="media-channel-author"></div>
-            <div id="media-channel-read-body" class="media-channel-read-body"></div>
-            <div id="media-channel-thread"></div>
+            <div id="media-channel-stage" class="media-channel-stage"></div>
+            <div id="media-channel-post" class="msg-cluster other">
+              <div id="media-channel-author" class="cluster-avatar"></div>
+              <div class="cluster-body">
+                <div id="media-channel-author-head" class="cluster-header"></div>
+                <div id="media-channel-read-body" class="bubble-line media-channel-read-body"></div>
+              </div>
+            </div>
+            <div id="media-channel-thread" class="media-channel-thread"></div>
           </div>
         </div>
         <div id="media-channel-form" hidden>
@@ -683,7 +789,7 @@
             </div>
           </div>
         </div>
-        <div id="calendar-info-overlay" hidden>
+        <div id="calendar-info-overlay" class="oneira-sub-overlay" hidden>
           <div id="calendar-info-card" role="dialog" aria-label="Event">
             <div class="calendar-info-head">
               <span class="calendar-dot" id="calendar-info-dot"></span>
@@ -694,7 +800,7 @@
             <div class="calendar-info-foot" id="calendar-info-rsvp"></div>
           </div>
         </div>
-        <div id="calendar-event-overlay" hidden>
+        <div id="calendar-event-overlay" class="oneira-sub-overlay" hidden>
           <div id="calendar-event-card" role="dialog" aria-label="Event">
             <div class="view-header">
               <span id="calendar-event-heading">Event</span>
@@ -752,7 +858,10 @@
                   <button type="button" class="ghost-btn" disabled>Join voice</button>
                 </div>
               </div>
-              <div class="calendar-event-actions">
+            </div>
+            <div class="calendar-event-actions">
+              <button type="button" class="ghost-btn" id="calendar-event-dismiss">Cancel</button>
+              <div class="calendar-event-actions-end">
                 <button type="button" class="ghost-btn" id="calendar-event-cancel" hidden>Cancel event</button>
                 <button type="button" class="ghost-btn calendar-delete" id="calendar-event-delete" hidden>Delete</button>
                 <button type="button" class="pill-btn" id="calendar-event-save">Save</button>
@@ -760,7 +869,7 @@
             </div>
           </div>
         </div>
-        <div id="list-note-overlay" hidden>
+        <div id="list-note-overlay" class="oneira-sub-overlay" hidden>
           <div id="list-note-card" role="dialog" aria-label="Notes">
             <div class="view-header">
               <span>Notes</span>
@@ -1196,6 +1305,7 @@
         <div class="profile-top">
           <div id="profile-votes" class="profile-votes community-listing-votes"></div>
           <button type="button" id="profile-edit-btn" hidden>Edit Profile</button>
+          <div id="profile-mobile-edit-note" hidden>Mobile edit mode is currently not available.</div>
           <div id="profile-edit-actions" hidden>
             <button type="button" id="profile-cancel-btn" class="settings-row-btn">Cancel</button>
             <button type="button" id="profile-save-btn" class="pill-btn">Save</button>
@@ -1338,7 +1448,7 @@
           <p class="server-settings-help">A public address for this server. First come, first served.</p>
           <div class="server-settings-url-row">
             <span class="server-settings-url-prefix">oneira.cc/</span>
-            <input id="server-settings-url" class="server-settings-input" type="text" maxlength="25" autocomplete="off" spellcheck="false" placeholder="Ex: Tilas Tavern">
+            <input id="server-settings-url" class="server-settings-input" type="text" maxlength="10" autocomplete="off" spellcheck="false" placeholder="Ex: Tilas Tavern">
           </div>
           <div id="server-settings-url-actions" class="server-settings-name-actions" hidden>
             <button type="button" id="server-settings-url-confirm" class="settings-row-btn">Confirm</button>
@@ -1362,6 +1472,11 @@
           </div>
           <p id="server-settings-notify-status" class="server-settings-help" hidden></p>
         </div>
+
+        <div id="server-settings-overview-danger" class="server-settings-field" hidden>
+          <button type="button" id="server-settings-overview-transfer" class="server-settings-nav-item" hidden>Transfer Ownership</button>
+          <button type="button" id="server-settings-overview-delete" class="server-settings-nav-item is-danger" hidden>Delete Server</button>
+        </div>
       </div>
 
       <div id="server-settings-roles" class="server-roles-page" hidden>
@@ -1374,6 +1489,7 @@
               <p class="server-settings-help">Members display the highest role on this list. Drag the roles to reorder.</p>
             </aside>
             <div class="server-roles-editor">
+              <button type="button" id="server-roles-back" class="settings-back">← Roles</button>
               <div id="server-roles-editor"></div>
             </div>
           </div>
@@ -1672,6 +1788,10 @@
         <p id="server-audit-status" class="server-settings-help" hidden></p>
       </div>
 
+      <div id="server-settings-custom-phone" class="server-settings-page" hidden>
+        <div id="server-custom-mobile-edit-note">Mobile edit mode is currently not available.</div>
+      </div>
+
       <div id="server-settings-custom" class="server-settings-page" hidden>
         <div class="server-custom-top">
           <div id="server-custom-actions">
@@ -1689,7 +1809,7 @@
     </section>
   </div>
 
-  <div id="server-custom-create-overlay" hidden>
+  <div id="server-custom-create-overlay" class="oneira-sub-overlay" hidden>
     <div id="server-custom-create-card" class="community-compose-card" role="dialog" aria-modal="true" aria-labelledby="server-custom-create-title">
       <div class="community-compose-header">
         <span id="server-custom-create-title" class="community-compose-title">New Section</span>
@@ -1707,7 +1827,7 @@
     </div>
   </div>
 
-  <div id="server-custom-settings-overlay" hidden>
+  <div id="server-custom-settings-overlay" class="oneira-sub-overlay" hidden>
     <div id="server-custom-settings-card" class="community-compose-card" role="dialog" aria-modal="true" aria-labelledby="server-custom-settings-title">
     <div id="server-custom-settings-header" class="community-compose-header">
       <span id="server-custom-settings-title" class="community-compose-title">Settings</span>
@@ -1888,6 +2008,9 @@
           </select>
           <p class="server-settings-help">Display posts as a list or a gallery.</p>
         </div>
+        <div id="channel-settings-overview-danger" class="server-settings-field">
+          <button type="button" id="channel-settings-overview-delete" class="server-settings-nav-item is-danger">Delete Channel</button>
+        </div>
       </div>
       <div id="channel-settings-permissions" class="server-settings-page" hidden>
         <h2 class="server-settings-page-title">Permissions</h2>
@@ -1901,6 +2024,7 @@
             <div id="channel-settings-perms-role-list" class="channel-perms-role-list"></div>
           </aside>
           <div class="channel-perms-editor">
+            <button type="button" id="channel-settings-perms-back" class="settings-back">← Permissions</button>
             <div class="channel-perms-editor-head">
               <div id="channel-settings-perms-role-name" class="channel-perms-editor-title">Members</div>
               <div class="channel-perms-editor-actions">
@@ -1962,24 +2086,44 @@
     </section>
   </div>
 
-  <!-- Party creation ("party screen"). Hidden by default; toggled by
-       create-party-btn. Closes via the X button or an outside click,
-       same behavior as the context menu, but this is a distinct piece
-       of UI (a modal, not a context menu) so it isn't built on top of
-       context-menu.js. -->
-  <div id="party-modal-overlay" style="display:none;">
-    <div id="party-modal">
-      <div class="view-header">
-        <span>Create Party</span>
-        <button class="icon-btn" id="party-modal-close" title="Close">&times;</button>
+  <div id="party-modal-overlay" class="oneira-sub-overlay" hidden>
+    <div id="party-modal" class="leave-party-modal" role="dialog" aria-modal="true" aria-labelledby="party-modal-title">
+      <div class="leave-party-header">
+        <span id="party-modal-title" class="leave-party-title">Create Party</span>
+        <button type="button" class="icon-btn" id="party-modal-close" title="Close">&times;</button>
       </div>
-      <div class="view-body">
-        <div class="empty-note" id="party-modal-empty-note">You have no friends to invite yet.</div>
-        <div id="party-modal-friend-rows"></div>
+      <div class="leave-party-main party-modal-body">
+        <label class="delete-server-label" for="party-modal-name">Party name</label>
+        <input type="text" id="party-modal-name" class="server-settings-input" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Name">
+        <label class="delete-server-label" for="party-modal-search">Friends</label>
+        <div class="party-modal-search-wrap">
+          <input type="search" id="party-modal-search" class="server-settings-input" placeholder="Search for friends" autocomplete="off" spellcheck="false">
+          <div id="party-modal-results" class="party-modal-results" hidden></div>
+        </div>
+        <div id="party-modal-pills" class="party-modal-pills"></div>
+        <p id="party-modal-empty-note" class="empty-note" hidden>You have no friends to invite yet.</p>
+        <p id="party-modal-count" class="party-modal-count">0 / 9 selected</p>
+        <div class="party-modal-opts">
+          <div class="announce-notify-all">
+            <span>Friends Only</span>
+            <label class="toggle-switch">
+              <input type="checkbox" id="party-modal-friends-only" checked>
+              <span class="toggle-track"><span class="toggle-thumb"></span></span>
+            </label>
+          </div>
+          <div class="announce-notify-all">
+            <span>Allow friends of friends</span>
+            <label class="toggle-switch">
+              <input type="checkbox" id="party-modal-friends-of-friends">
+              <span class="toggle-track"><span class="toggle-thumb"></span></span>
+            </label>
+          </div>
+        </div>
+        <p id="party-modal-error" class="server-settings-help" hidden></p>
       </div>
-      <div id="party-modal-footer">
-        <span id="party-modal-count">0 / 9 selected</span>
-        <button class="pill-btn" id="party-modal-create-btn">Create Party</button>
+      <div class="leave-party-footer">
+        <button type="button" class="ghost-btn" id="party-modal-cancel">Cancel</button>
+        <button type="button" class="pill-btn" id="party-modal-create-btn">Create Party</button>
       </div>
     </div>
   </div>
@@ -1990,7 +2134,7 @@
        parties'). Same overlay/close/outside-click pattern as the party
        modal, kept as its own dedicated block rather than a shared
        generic modal, matching how the party modal was already built. -->
-  <div id="server-modal-overlay" style="display:none;">
+  <div id="server-modal-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="server-modal">
       <div class="view-header">
         <span>Create Server</span>
@@ -2001,6 +2145,7 @@
         <input type="text" id="server-name-input" class="server-name-input" maxlength="25">
       </div>
       <div id="server-modal-footer">
+        <button type="button" class="ghost-btn" id="server-modal-cancel">Cancel</button>
         <button class="pill-btn" id="server-modal-create-btn">Create Server</button>
       </div>
     </div>
@@ -2016,7 +2161,7 @@
        first real use of the shared .toggle-switch styling (see app.css);
        the eventual channel-creation modal's own Private Channel toggle
        will reuse the exact same classes rather than duplicating them. -->
-  <div id="category-modal-overlay" style="display:none;">
+  <div id="category-modal-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="category-modal">
       <div class="view-header">
         <span>Create Category</span>
@@ -2063,7 +2208,7 @@
        placeholders, not final. Nothing is pre-selected on open; Create
        Channel stays disabled until a real (non-disabled) type AND a
        name are both present — see updateChannelModalCreateState(). -->
-  <div id="channel-modal-overlay" style="display:none;">
+  <div id="channel-modal-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="channel-modal">
       <div class="view-header">
         <span>Create Channel</span>
@@ -2210,7 +2355,7 @@
     </div>
   </div>
 
-  <div id="page-modal-overlay" style="display:none;">
+  <div id="page-modal-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="page-modal" role="dialog" aria-modal="true" aria-labelledby="page-modal-title">
       <div class="view-header">
         <span id="page-modal-title">Create Page</span>
@@ -2266,7 +2411,7 @@
        those context-menu items. Same overlay family as the other pop-ups,
        smaller body — modeled on Discord's centered Delete Channel card,
        not a nested context menu (that swap was too easy to miss). -->
-  <div id="confirm-delete-overlay" style="display:none;">
+  <div id="confirm-delete-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="confirm-delete-modal">
       <div class="view-header">
         <span id="confirm-delete-title">Delete Channel</span>
@@ -2282,7 +2427,7 @@
     </div>
   </div>
 
-  <div id="community-listing-overlay" hidden>
+  <div id="community-listing-overlay" class="oneira-sub-overlay" hidden>
     <div class="community-listing-modal" role="dialog" aria-modal="true" aria-labelledby="community-listing-title">
       <div class="community-listing-header" id="community-listing-header">
         <div class="community-listing-head-face">
@@ -2329,7 +2474,7 @@
     </div>
   </div>
 
-  <div id="community-apply-overlay" hidden>
+  <div id="community-apply-overlay" class="oneira-sub-overlay" hidden>
     <div id="community-apply-modal" class="leave-party-modal community-apply-modal" role="dialog" aria-modal="true" aria-labelledby="community-apply-title">
       <div class="leave-party-header">
         <span id="community-apply-title" class="leave-party-title">Apply</span>
@@ -2346,7 +2491,7 @@
     </div>
   </div>
 
-  <div id="community-compose-overlay" hidden>
+  <div id="community-compose-overlay" class="oneira-sub-overlay" hidden>
     <div id="community-compose-card" class="community-compose-card" role="dialog" aria-modal="true" aria-labelledby="community-compose-title">
       <div class="community-compose-header">
         <span id="community-compose-title" class="community-compose-title">Create a post</span>
@@ -2412,7 +2557,7 @@
     </div>
   </div>
 
-  <div id="community-room-overlay" hidden>
+  <div id="community-room-overlay" class="oneira-sub-overlay" hidden>
     <div id="community-room-card" class="community-compose-card" role="dialog" aria-modal="true" aria-labelledby="community-room-title">
       <div class="community-compose-header">
         <span id="community-room-title" class="community-compose-title">Create Room</span>
@@ -2438,7 +2583,7 @@
     </div>
   </div>
 
-  <div id="community-topics-overlay" hidden>
+  <div id="community-topics-overlay" class="oneira-sub-overlay" hidden>
     <div id="community-topics-card" class="community-compose-card community-feed-subcard" role="dialog" aria-modal="true" aria-labelledby="community-topics-title">
       <div class="community-compose-header">
         <span id="community-topics-title" class="community-compose-title">Explore topics</span>
@@ -2451,7 +2596,7 @@
     </div>
   </div>
 
-  <div id="community-people-overlay" hidden>
+  <div id="community-people-overlay" class="oneira-sub-overlay" hidden>
     <div id="community-people-card" class="community-compose-card community-feed-subcard" role="dialog" aria-modal="true" aria-labelledby="community-people-title">
       <div class="community-compose-header">
         <span id="community-people-title" class="community-compose-title">Find more people</span>
@@ -2464,7 +2609,7 @@
     </div>
   </div>
 
-  <div id="community-tos-overlay" hidden>
+  <div id="community-tos-overlay" class="oneira-sub-overlay" hidden>
     <div id="community-tos-card" class="community-compose-card" role="dialog" aria-modal="true" aria-labelledby="community-tos-title">
       <div class="community-compose-header">
         <span id="community-tos-title" class="community-compose-title">Site Rules</span>
@@ -2482,7 +2627,7 @@
   <div id="community-settings-overlay" hidden>
     <div id="community-settings-card" role="dialog" aria-modal="true" aria-labelledby="community-settings-heading">
       <div id="community-settings-top">
-        <span id="community-settings-heading">Settings</span>
+        <span id="community-settings-heading">Community Settings</span>
         <button type="button" class="icon-btn" id="community-settings-close" title="Close" aria-label="Close">&times;</button>
       </div>
       <nav id="community-settings-nav">
@@ -2497,13 +2642,17 @@
     </div>
   </div>
 
-  <div id="community-post-overlay" hidden>
+  <div id="community-post-overlay" class="oneira-sub-overlay" hidden>
     <article id="community-post-card" class="community-post community-post-card is-detail" role="dialog" aria-modal="true" aria-label="Post">
-      <div class="community-post-head" id="community-post-view-head"></div>
-      <div class="community-post-mid" id="community-post-view-mid"></div>
-      <div class="community-post-foot community-post-foot-thread" id="community-post-view-foot">
-        <div class="community-post-acts" id="community-post-view-acts"></div>
-        <div class="community-post-thread-line"></div>
+      <div class="community-post-detail-post">
+        <div class="community-post-head" id="community-post-view-head"></div>
+        <div class="community-post-mid" id="community-post-view-mid"></div>
+        <div class="community-post-foot community-post-foot-thread" id="community-post-view-foot">
+          <div class="community-post-acts" id="community-post-view-acts"></div>
+        </div>
+      </div>
+      <div class="community-post-thread-line"></div>
+      <div class="community-post-detail-comments">
         <div class="community-post-comment-composer">
           <input type="text" id="community-post-comment-input" placeholder="Add a comment" autocomplete="off" spellcheck="false">
           <button type="button" class="pill-btn" id="community-post-comment-send">Post</button>
@@ -2514,7 +2663,7 @@
     </article>
   </div>
 
-  <div id="news-event-overlay" hidden>
+  <div id="news-event-overlay" class="oneira-sub-overlay" hidden>
     <div id="news-event-card" role="dialog" aria-modal="true" aria-labelledby="news-event-heading">
       <div class="news-event-head">
         <span class="news-event-dot" id="news-event-dot"></span>
@@ -2569,7 +2718,7 @@
     </div>
   </div>
 
-  <div id="news-edit-overlay" hidden>
+  <div id="news-edit-overlay" class="oneira-sub-overlay" hidden>
     <div id="news-edit-card" role="dialog" aria-modal="true" aria-labelledby="news-edit-title">
       <div class="news-event-head">
         <span id="news-edit-title">Edit Post</span>
@@ -2599,7 +2748,7 @@
     </div>
   </div>
 
-  <div id="news-delete-overlay" hidden>
+  <div id="news-delete-overlay" class="oneira-sub-overlay" hidden>
     <div id="news-delete-card" role="dialog" aria-modal="true" aria-labelledby="news-delete-title">
       <div class="news-event-head">
         <span id="news-delete-title">Delete Post</span>
@@ -2615,7 +2764,7 @@
     </div>
   </div>
 
-  <div id="news-donate-overlay" hidden>
+  <div id="news-donate-overlay" class="oneira-sub-overlay" hidden>
     <div id="news-donate-card" role="dialog" aria-modal="true" aria-labelledby="news-donate-title">
       <div class="news-donate-head" id="news-donate-title">Leaving Oneira</div>
       <div class="news-donate-body">
@@ -2631,7 +2780,7 @@
     </div>
   </div>
 
-  <div id="leave-party-overlay" hidden>
+  <div id="leave-party-overlay" class="oneira-sub-overlay" hidden>
     <div id="leave-party-modal" class="leave-party-modal" role="dialog" aria-modal="true" aria-labelledby="leave-party-title">
       <div class="leave-party-header">
         <span id="leave-party-title" class="leave-party-title">Leave Party</span>
@@ -2647,7 +2796,7 @@
     </div>
   </div>
 
-  <div id="edit-party-overlay" hidden>
+  <div id="edit-party-overlay" class="oneira-sub-overlay" hidden>
     <div id="edit-party-modal" class="leave-party-modal" role="dialog" aria-modal="true" aria-labelledby="edit-party-title">
       <div class="leave-party-header">
         <span id="edit-party-title" class="leave-party-title">Edit Party</span>
@@ -2673,7 +2822,7 @@
     </div>
   </div>
 
-  <div id="graphic-material-overlay" hidden>
+  <div id="graphic-material-overlay" class="oneira-sub-overlay" hidden>
     <div id="graphic-material-modal" class="leave-party-modal" role="dialog" aria-modal="true" aria-labelledby="graphic-material-title">
       <div class="leave-party-header">
         <span id="graphic-material-title" class="leave-party-title">Graphic material</span>
@@ -2689,7 +2838,7 @@
     </div>
   </div>
 
-  <div id="edit-application-overlay" hidden>
+  <div id="edit-application-overlay" class="oneira-sub-overlay" hidden>
     <div id="edit-application-modal" class="leave-party-modal edit-application-modal" role="dialog" aria-modal="true" aria-labelledby="edit-application-title">
       <div class="leave-party-header">
         <span id="edit-application-title" class="leave-party-title">Edit Application</span>
@@ -2708,7 +2857,7 @@
     </div>
   </div>
 
-  <div id="member-prune-overlay" style="display:none;">
+  <div id="member-prune-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="member-prune-modal" role="dialog" aria-modal="true" aria-labelledby="member-prune-title">
       <div class="view-header">
         <span id="member-prune-title">Prune Members</span>
@@ -2723,7 +2872,7 @@
     </div>
   </div>
 
-  <div id="member-mod-overlay" style="display:none;">
+  <div id="member-mod-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="member-mod-modal" role="dialog" aria-modal="true" aria-labelledby="member-mod-title">
       <div class="member-mod-head">
         <div class="avatar-dot member-mod-face" id="member-mod-face"></div>
@@ -2741,7 +2890,7 @@
     </div>
   </div>
 
-  <div id="moderation-overlay" style="display:none;">
+  <div id="moderation-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="moderation-modal">
       <div class="view-header">
         <span id="moderation-title">Timeout</span>
@@ -2757,7 +2906,7 @@
     </div>
   </div>
 
-  <div id="emoji-edit-overlay" style="display:none;">
+  <div id="emoji-edit-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="emoji-edit-modal" class="emoji-edit-card" role="dialog" aria-modal="true" aria-labelledby="emoji-edit-heading">
       <div class="emoji-edit-top">
         <img id="emoji-edit-preview" class="emoji-edit-preview" alt="">
@@ -2789,7 +2938,7 @@
     </div>
   </div>
 
-  <div id="sticker-edit-overlay" style="display:none;">
+  <div id="sticker-edit-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="sticker-edit-modal" class="emoji-edit-card" role="dialog" aria-modal="true" aria-labelledby="sticker-edit-heading">
       <div class="emoji-edit-top">
         <img id="sticker-edit-preview" class="emoji-edit-preview is-sticker" alt="">
@@ -2821,7 +2970,7 @@
     </div>
   </div>
 
-  <div id="remove-role-overlay" style="display:none;">
+  <div id="remove-role-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="remove-role-modal" class="remove-role-card" role="dialog" aria-modal="true" aria-labelledby="remove-role-title">
       <div class="remove-role-top">
         <div id="remove-role-title" class="remove-role-title">Remove Role</div>
@@ -2837,7 +2986,7 @@
     </div>
   </div>
 
-  <div id="audit-entry-overlay" style="display:none;">
+  <div id="audit-entry-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="audit-entry-modal" class="audit-entry-card" role="dialog" aria-modal="true" aria-labelledby="audit-entry-display">
       <div class="audit-entry-top">
         <div id="audit-entry-face" class="avatar-dot audit-entry-avatar"></div>
@@ -2853,7 +3002,7 @@
     </div>
   </div>
 
-  <div id="unban-overlay" style="display:none;">
+  <div id="unban-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="unban-modal" class="unban-card" role="dialog" aria-modal="true" aria-labelledby="unban-display">
       <div class="unban-card-top">
         <div id="unban-face" class="avatar-dot unban-card-avatar"></div>
@@ -2891,7 +3040,7 @@
     </div>
   </div>
 
-  <div id="bulk-kick-overlay" style="display:none;">
+  <div id="bulk-kick-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="bulk-kick-modal">
       <div class="view-header">
         <span id="bulk-kick-title">Kick members</span>
@@ -2906,7 +3055,7 @@
     </div>
   </div>
 
-  <div id="server-application-overlay" hidden>
+  <div id="server-application-overlay" class="oneira-sub-overlay" hidden>
     <div id="server-application-modal" class="leave-party-modal">
       <div class="leave-party-header">
         <span id="server-application-title" class="leave-party-title">Application</span>
@@ -2925,7 +3074,7 @@
     </div>
   </div>
 
-  <div id="bulk-ban-overlay" style="display:none;">
+  <div id="bulk-ban-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="bulk-ban-modal">
       <div class="view-header">
         <span id="bulk-ban-title">Ban members</span>
@@ -2940,7 +3089,7 @@
     </div>
   </div>
 
-  <div id="gradient-palette-overlay" hidden>
+  <div id="gradient-palette-overlay" class="oneira-sub-overlay" hidden>
     <div class="delete-server-modal" role="dialog" aria-modal="true" aria-labelledby="gradient-palette-title">
       <div class="delete-server-header">
         <span id="gradient-palette-title">Delete Palette</span>
@@ -2957,7 +3106,7 @@
     </div>
   </div>
 
-  <div id="nickname-overlay" hidden>
+  <div id="nickname-overlay" class="oneira-sub-overlay" hidden>
     <div id="nickname-modal" class="delete-server-modal" role="dialog" aria-modal="true" aria-labelledby="nickname-title">
       <div class="delete-server-header">
         <span id="nickname-title">Change Nickname</span>
@@ -2976,29 +3125,36 @@
     </div>
   </div>
 
-  <div id="announce-comments-overlay" hidden>
+  <div id="announce-comments-overlay" class="oneira-sub-overlay" hidden>
     <div id="announce-comments-modal" role="dialog" aria-modal="true" aria-labelledby="announce-comments-title">
       <div class="announce-comments-modal-head">
         <span id="announce-comments-title">Comments</span>
         <button type="button" class="icon-btn" id="announce-comments-close" title="Close">&times;</button>
       </div>
-      <div class="announce-comments-snippet" id="announce-comments-snippet"></div>
-      <div class="announce-comments-thread">
-        <div class="announce-comments-pane">
-          <div class="announce-comments-list" id="announce-comments-list"></div>
-          <div class="announce-end-marker" id="announce-comments-empty">There's no comments yet.</div>
+      <div class="announce-comments-detail-post">
+        <div class="announce-comments-snippet-top" id="announce-comments-head"></div>
+        <div class="announce-comments-snippet" id="announce-comments-snippet"></div>
+        <div class="announce-comments-snippet-react" id="announce-comments-react" hidden>
+          <div class="announce-divider"></div>
+          <div class="announce-reactions" id="announce-comments-reactions"></div>
         </div>
-        <button type="button" class="announce-comments-loadmore-btn" id="announce-comments-more">Load more comments</button>
-        <div class="announce-divider" id="announce-comments-divider"></div>
+      </div>
+      <div class="announce-comments-thread-line"></div>
+      <div class="announce-comments-detail-comments">
         <div class="announce-comment-composer" id="announce-comments-composer">
           <input type="text" class="announce-comment-input" id="announce-comments-input" placeholder="Add a comment..." autocomplete="off">
           <button type="button" class="announce-comment-send-btn" id="announce-comments-send">Post</button>
+        </div>
+        <div class="announce-comments-pane">
+          <div class="announce-comments-list" id="announce-comments-list"></div>
+          <div class="announce-end-marker" id="announce-comments-empty">There's no comments yet.</div>
+          <button type="button" class="announce-comments-loadmore-btn" id="announce-comments-more">Load more comments</button>
         </div>
       </div>
     </div>
   </div>
 
-  <div id="webhook-edit-overlay" hidden>
+  <div id="webhook-edit-overlay" class="oneira-sub-overlay" hidden>
     <div id="webhook-edit-modal" class="leave-party-modal webhook-edit-modal" role="dialog" aria-modal="true" aria-labelledby="webhook-edit-title">
       <div class="leave-party-header">
         <span id="webhook-edit-title" class="leave-party-title">Edit Webhook</span>
@@ -3025,7 +3181,7 @@
     </div>
   </div>
 
-  <div id="webhook-delete-overlay" hidden>
+  <div id="webhook-delete-overlay" class="oneira-sub-overlay" hidden>
     <div id="webhook-delete-modal" class="leave-party-modal" role="dialog" aria-modal="true" aria-labelledby="webhook-delete-title">
       <div class="leave-party-header">
         <span id="webhook-delete-title" class="leave-party-title">Delete Webhook</span>
@@ -3042,7 +3198,7 @@
     </div>
   </div>
 
-  <div id="follow-channel-overlay" hidden>
+  <div id="follow-channel-overlay" class="oneira-sub-overlay" hidden>
     <div id="follow-channel-modal" class="delete-server-modal" role="dialog" aria-modal="true" aria-labelledby="follow-channel-title">
       <div class="delete-server-header">
         <span id="follow-channel-title">Follow Channel</span>
@@ -3063,7 +3219,7 @@
     </div>
   </div>
 
-  <div id="transfer-server-overlay" hidden>
+  <div id="transfer-server-overlay" class="oneira-sub-overlay" hidden>
     <div id="transfer-server-modal" class="delete-server-modal" role="dialog" aria-modal="true" aria-labelledby="transfer-server-title">
       <div class="delete-server-header">
         <span id="transfer-server-title" class="delete-danger-title">Transfer Ownership</span>
@@ -3082,7 +3238,7 @@
     </div>
   </div>
 
-  <div id="delete-server-overlay" hidden>
+  <div id="delete-server-overlay" class="oneira-sub-overlay" hidden>
     <div id="delete-server-modal" role="dialog" aria-modal="true" aria-labelledby="delete-server-title">
       <div class="delete-server-header">
         <span id="delete-server-title">Delete Server</span>
@@ -3101,7 +3257,7 @@
     </div>
   </div>
 
-  <div id="steam-achieve-overlay" hidden>
+  <div id="steam-achieve-overlay" class="oneira-sub-overlay" hidden>
     <div id="steam-achieve-modal" class="steam-achieve-modal" role="dialog" aria-modal="true" aria-labelledby="steam-achieve-title">
       <div class="steam-achieve-head">
         <span id="steam-achieve-title"></span>
@@ -3111,7 +3267,7 @@
     </div>
   </div>
 
-  <div id="steam-badge-overlay" hidden>
+  <div id="steam-badge-overlay" class="oneira-sub-overlay" hidden>
     <div id="steam-badge-modal" class="steam-achieve-modal" role="dialog" aria-modal="true" aria-labelledby="steam-badge-title">
       <div class="steam-achieve-head">
         <span id="steam-badge-title"></span>
@@ -3121,7 +3277,7 @@
     </div>
   </div>
 
-  <div id="delete-account-overlay" hidden>
+  <div id="delete-account-overlay" class="oneira-sub-overlay" hidden>
     <div id="delete-account-modal" class="delete-server-modal" role="dialog" aria-modal="true" aria-labelledby="delete-account-title">
       <div class="delete-server-header">
         <span id="delete-account-title" class="delete-danger-title">Delete Account</span>
@@ -3142,7 +3298,7 @@
     </div>
   </div>
 
-  <div id="blocked-users-overlay" hidden>
+  <div id="blocked-users-overlay" class="oneira-sub-overlay" hidden>
     <div id="blocked-users-modal" class="blocked-users-modal" role="dialog" aria-modal="true" aria-labelledby="blocked-users-title">
       <div class="blocked-users-header">
         <span id="blocked-users-title" class="blocked-users-title">Blocked Users</span>
@@ -3152,7 +3308,7 @@
     </div>
   </div>
 
-  <div id="palette-delete-overlay" hidden>
+  <div id="palette-delete-overlay" class="oneira-sub-overlay" hidden>
     <div id="palette-delete-modal" class="palette-delete-modal" role="dialog" aria-modal="true" aria-labelledby="palette-delete-title">
       <div class="palette-delete-header">
         <span id="palette-delete-title" class="palette-delete-title">Delete Palette</span>
@@ -3167,7 +3323,7 @@
     </div>
   </div>
 
-  <div id="notify-sound-overlay" hidden>
+  <div id="notify-sound-overlay" class="oneira-sub-overlay" hidden>
     <div id="notify-sound-modal" class="leave-party-modal notify-sound-modal" role="dialog" aria-modal="true" aria-labelledby="notify-sound-title">
       <div class="leave-party-header notify-sound-header">
         <span id="notify-sound-title" class="leave-party-title">Notification sounds</span>
@@ -3186,7 +3342,7 @@
     </div>
   </div>
 
-  <div id="feed-alert-prefs-overlay" hidden>
+  <div id="feed-alert-prefs-overlay" class="oneira-sub-overlay" hidden>
     <div id="feed-alert-prefs-modal" class="feed-prefs-modal" role="dialog" aria-modal="true" aria-labelledby="feed-alert-prefs-title">
       <div class="feed-prefs-header">
         <span id="feed-alert-prefs-title" class="feed-prefs-title">Feed &amp; Mail</span>
@@ -3208,29 +3364,34 @@
        two modals. The generated code always comes from create_invite's
        reuse-if-valid logic, so reopening this for the same target within
        24 hours shows the same link rather than minting a new one. -->
-  <div id="invite-modal-overlay" style="display:none;">
+  <div id="invite-modal-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="invite-modal" role="dialog" aria-modal="true" aria-labelledby="invite-modal-title">
       <div class="view-header">
         <span id="invite-modal-title">Invite People</span>
         <button class="icon-btn" id="invite-modal-close" title="Close">&times;</button>
       </div>
-      <p id="invite-modal-landing" class="invite-modal-landing"></p>
-      <input id="invite-modal-search" class="server-settings-input invite-modal-search" type="search" placeholder="Search for friends" autocomplete="off" spellcheck="false">
-      <div id="invite-modal-friend-rows" class="invite-modal-list"></div>
-      <p id="invite-modal-empty-note" class="invite-modal-empty" hidden>You have no friends to send this to yet.</p>
-      <div class="invite-modal-linkbox">
-        <div id="invite-modal-link-label" class="invite-modal-link-label">Or, send a server invite link to a friend</div>
-        <div id="invite-link-row">
-          <input type="text" id="invite-link-display" readonly>
-          <button class="pill-btn" id="invite-copy-btn">Copy</button>
+      <div class="view-body">
+        <p id="invite-modal-landing" class="invite-modal-landing"></p>
+        <input id="invite-modal-search" class="server-settings-input invite-modal-search" type="search" placeholder="Search for friends" autocomplete="off" spellcheck="false">
+        <div id="invite-modal-friend-rows" class="invite-modal-list"></div>
+        <p id="invite-modal-empty-note" class="invite-modal-empty" hidden>You have no friends to send this to yet.</p>
+        <div class="invite-modal-linkbox">
+          <div id="invite-modal-link-label" class="invite-modal-link-label">Or, send a server invite link to a friend</div>
+          <div id="invite-link-row">
+            <input type="text" id="invite-link-display" readonly>
+          </div>
+          <div id="invite-copy-status"></div>
+          <p id="invite-modal-expiry" class="invite-modal-expiry"></p>
         </div>
-        <div id="invite-copy-status"></div>
-        <p id="invite-modal-expiry" class="invite-modal-expiry"></p>
+      </div>
+      <div id="invite-modal-footer">
+        <button type="button" class="ghost-btn" id="invite-modal-cancel">Cancel</button>
+        <button class="pill-btn" id="invite-copy-btn">Copy</button>
       </div>
     </div>
   </div>
 
-  <div id="invite-settings-overlay" style="display:none;">
+  <div id="invite-settings-overlay" class="oneira-sub-overlay" style="display:none;">
     <div id="invite-settings-modal" role="dialog" aria-modal="true" aria-labelledby="invite-settings-title">
       <div class="view-header">
         <span id="invite-settings-title">Server invite link settings</span>
@@ -3267,6 +3428,7 @@
 </div>
 
 <div id="emoji-picker" style="display:none;">
+  <div id="emoji-picker-handle"></div>
   <div class="emoji-picker-top">
     <div class="emoji-picker-tabs">
       <button type="button" class="emoji-tab" data-tab="gifs">GIFs</button>
@@ -3292,21 +3454,21 @@
 <div id="mini-profile" hidden></div>
 <div id="mini-profile-role-picker" hidden></div>
 
-<script src="../shared/config.js?v=4"></script>
+<script src="../shared/config.js?v=6"></script>
 <script src="../shared/context-menu.js?v=10"></script>
 <input type="file" id="media-file-input" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm" hidden>
 <div id="mention-picker" hidden>
   <div id="mention-picker-list"></div>
 </div>
-<script src="state.js?v=75"></script>
+<script src="state.js?v=76"></script>
 <script src="appearance.js?v=16"></script>
 <script src="accessibility.js?v=13"></script>
 <script src="gifs.js?v=8"></script>
 <script src="language-time.js?v=3"></script>
-<script src="util.js?v=54"></script>
+<script src="util.js?v=55"></script>
 <script src="media.js?v=64"></script>
 <script src="post-media.js?v=61"></script>
-    <div id="voice-share-overlay" hidden>
+    <div id="voice-share-overlay" class="oneira-sub-overlay" hidden>
       <div id="voice-share-card" role="dialog" aria-label="Share your screen">
         <div class="voice-share-tabs" role="tablist">
           <button type="button" class="voice-share-tab is-on" data-share-tab="window">
@@ -3351,27 +3513,27 @@
         </div>
       </div>
     </div>
-<script src="boot.js?v=169"></script>
-<script src="app-shell.js?v=79"></script>
-<script src="communities.js?v=57"></script>
+<script src="boot.js?v=171"></script>
+<script src="app-shell.js?v=82"></script>
+<script src="communities.js?v=58"></script>
 <script src="news.js?v=12"></script>
 <script src="community-posts.js?v=8"></script>
 <script src="community-rooms.js?v=11"></script>
-<script src="community-search.js?v=3"></script>
+<script src="community-search.js?v=4"></script>
 <script src="community-feed.js?v=6"></script>
 <script src="community-settings.js?v=11"></script>
 <script src="community-room-settings.js?v=7"></script>
-<script src="community-phone.js?v=6"></script>
+<script src="community-phone.js?v=7"></script>
 <script src="community-phone-settings.js?v=5"></script>
 <script src="community-finder-settings.js?v=4"></script>
-<script src="feed.js?v=31"></script>
+<script src="feed.js?v=34"></script>
 <script src="settings.js?v=38"></script>
-<script src="server-settings.js?v=57"></script>
+<script src="server-settings.js?v=60"></script>
 <script src="server-listing.js?v=4"></script>
-<script src="server-roles.js?v=44"></script>
+<script src="server-roles.js?v=46"></script>
 <script src="server-moderation.js?v=7"></script>
 <script src="server-members.js?v=12"></script>
-<script src="settings-account.js?v=11"></script>
+<script src="settings-account.js?v=13"></script>
 <script src="settings-privacy.js?v=12"></script>
 <script src="feed-settings.js?v=7"></script>
 <script src="settings-messaging.js?v=8"></script>
@@ -3393,25 +3555,26 @@
 <script src="profile-chat-room.js?v=11"></script>
 <script src="profile-phone.js?v=3"></script>
 <script src="profile-posts.js?v=1"></script>
-<script src="profile-board.js?v=155"></script>
-<script src="profile.js?v=35"></script>
-<script src="profile-identity.js?v=21"></script>
+<script src="profile-board-phone.js?v=21"></script>
+<script src="profile-board.js?v=170"></script>
+<script src="profile.js?v=36"></script>
+<script src="profile-identity.js?v=25"></script>
 <script src="profile-edit.js?v=141"></script>
-<script src="server-custom-sections.js?v=14"></script>
+<script src="server-custom-sections.js?v=16"></script>
 <script src="server-custom-settings.js?v=8"></script>
-<script src="context-menus.js?v=114"></script>
-<script src="conversations.js?v=78"></script>
+<script src="context-menus.js?v=115"></script>
+<script src="conversations.js?v=79"></script>
 <script src="chat-render.js?v=77"></script>
 <script src="chat-history.js?v=52"></script>
-<script src="chat-compose.js?v=69"></script>
+<script src="chat-compose.js?v=70"></script>
 <script src="typing.js?v=4"></script>
 <script src="emoji-data.js?v=1"></script>
-<script src="emoji-picker.js?v=62"></script>
-<script src="sticker-picker.js?v=2"></script>
+<script src="emoji-picker.js?v=65"></script>
+<script src="sticker-picker.js?v=3"></script>
 <script src="online-toast.js?v=2"></script>
-<script src="friends.js?v=51"></script>
-<script src="parties.js?v=47"></script>
-<script src="invites.js?v=51"></script>
+<script src="friends.js?v=53"></script>
+<script src="parties.js?v=48"></script>
+<script src="invites.js?v=52"></script>
 <script src="server-invites.js?v=7"></script>
 <script src="server-bans.js?v=3"></script>
 <script src="server-privacy.js?v=9"></script>
@@ -3419,39 +3582,41 @@
 <script src="server-stickers.js?v=1"></script>
 <script src="server-integrations.js?v=2"></script>
 <script src="server-audit.js?v=13"></script>
-<script src="server-delete.js?v=2"></script>
+<script src="server-delete.js?v=3"></script>
 <script src="account-delete.js?v=1"></script>
 <script src="server-notify.js?v=7"></script>
 <script src="markdown.js?v=11"></script>
 <script src="embeds.js?v=48"></script>
 <script src="mentions.js?v=25"></script>
 <script src="explicit-channel.js?v=3"></script>
-<script src="servers.js?v=145"></script>
-<script src="voice.js?v=25"></script>
+<script src="servers.js?v=150"></script>
+<script src="voice.js?v=29"></script>
 <script src="voice-stream.js?v=8"></script>
 <script src="call.js?v=5"></script>
-<script src="server-dnd.js?v=4"></script>
-<script src="channel-settings.js?v=32"></script>
-<script src="pins.js?v=4"></script>
-<script src="search.js?v=10"></script>
-<script src="members.js?v=30"></script>
-<script src="mini-profile.js?v=47"></script>
-<script src="server-modals.js?v=50"></script>
-<script src="announcements.js?v=73"></script>
+<script src="server-dnd.js?v=9"></script>
+<script src="channel-settings.js?v=33"></script>
+<script src="pins.js?v=8"></script>
+<script src="search.js?v=12"></script>
+<script src="members.js?v=32"></script>
+<script src="mobile-search.js?v=4"></script>
+<script src="mini-profile.js?v=54"></script>
+<script src="server-modals.js?v=58"></script>
+<script src="announcements.js?v=75"></script>
 <script src="channel-follows.js?v=2"></script>
-<script src="comments.js?v=58"></script>
-<script src="forums.js?v=72"></script>
-<script src="lists.js?v=6"></script>
-<script src="calendar.js?v=9"></script>
-<script src="calendar-event.js?v=9"></script>
+<script src="comments.js?v=61"></script>
+<script src="forums.js?v=79"></script>
+<script src="lists.js?v=8"></script>
+<script src="calendar.js?v=11"></script>
+<script src="calendar-event.js?v=10"></script>
 <script src="overview.js?v=8"></script>
-<script src="server-section-members.js?v=3"></script>
+<script src="server-section-members.js?v=4"></script>
 <script src="server-section-applications.js?v=7"></script>
-<script src="schedule.js?v=10"></script>
+<script src="schedule.js?v=11"></script>
 <script src="doc-channel.js?v=14"></script>
-<script src="media-channel.js?v=6"></script>
+<script src="media-channel.js?v=7"></script>
 <script src="docs.js?v=48"></script>
 <script src="feedback.js?v=7"></script>
 <script src="update.js?v=1"></script>
+<script src="mobile.js?v=30"></script>
 </body>
 </html>

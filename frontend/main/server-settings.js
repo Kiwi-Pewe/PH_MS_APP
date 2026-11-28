@@ -239,6 +239,9 @@ function paintServerSettingsAccess() {
   const deleteBtn = document.getElementById("server-settings-delete");
   const transferBtn = document.getElementById("server-settings-transfer");
   const foot = document.getElementById("server-settings-index-foot");
+  const overviewDanger = document.getElementById("server-settings-overview-danger");
+  const overviewDelete = document.getElementById("server-settings-overview-delete");
+  const overviewTransfer = document.getElementById("server-settings-overview-transfer");
   const allowOverview = canUpdateServer();
   const allowRoles = canManageRoles();
   const allowMembers = canOpenServerMembers();
@@ -249,7 +252,7 @@ function paintServerSettingsAccess() {
   const allowStickers = allowEmojis;
   const allowIntegrations = canOpenServerIntegrations();
   const allowAudit = canOpenServerAudit();
-  const allowCustom = canUpdateServer();
+  const allowCustom = canUpdateServer() && !(typeof oneiraIsPhone === "function" && oneiraIsPhone());
   const allowDelete = canDeleteServer();
   if (overviewBtn) {
     overviewBtn.disabled = !allowOverview;
@@ -296,13 +299,22 @@ function paintServerSettingsAccess() {
     customBtn.classList.toggle("is-later", !allowCustom);
   }
   if (foot) foot.hidden = !allowDelete;
+  if (overviewDanger) overviewDanger.hidden = !allowDelete;
   if (deleteBtn) {
     deleteBtn.hidden = !allowDelete;
     deleteBtn.disabled = !allowDelete;
   }
+  if (overviewDelete) {
+    overviewDelete.hidden = !allowDelete;
+    overviewDelete.disabled = !allowDelete;
+  }
   if (transferBtn) {
     transferBtn.hidden = !allowDelete;
     transferBtn.disabled = !allowDelete;
+  }
+  if (overviewTransfer) {
+    overviewTransfer.hidden = !allowDelete;
+    overviewTransfer.disabled = !allowDelete;
   }
   if (typeof isServerSettingsOpen === "undefined" || !isServerSettingsOpen) return;
   const overview = document.getElementById("server-settings-overview");
@@ -770,7 +782,8 @@ function cancelServerSettingsAbout() {
 }
 
 const SERVER_NAME_MAX = 25;
-const SERVER_SLUG_RE = new RegExp("^[A-Za-z](?:[A-Za-z0-9-]{0," + Math.max(0, SERVER_NAME_MAX - 2) + "}[A-Za-z0-9])$");
+const SERVER_SLUG_MAX = 10;
+const SERVER_SLUG_RE = new RegExp("^[A-Za-z](?:[A-Za-z0-9-]{0," + Math.max(0, SERVER_SLUG_MAX - 2) + "}[A-Za-z0-9])$");
 const RESERVED_SERVER_SLUGS = {
   main: true, app: true, login: true, invite: true, admin: true, shared: true,
   accessibility: true, index: true, api: true, cdn: true, settings: true,
@@ -830,7 +843,7 @@ function syncServerSettingsUrl(slug) {
 
 function serverSettingsUrlError(slug) {
   if (!slug) return "";
-  if (!SERVER_SLUG_RE.test(slug)) return "Use 2–" + SERVER_NAME_MAX + " letters, numbers, or hyphens, starting with a letter.";
+  if (!SERVER_SLUG_RE.test(slug)) return "Use 2–" + SERVER_SLUG_MAX + " letters, numbers, or hyphens, starting with a letter.";
   if (RESERVED_SERVER_SLUGS[slug.toLowerCase()]) return "That URL is reserved.";
   return "";
 }
@@ -1395,7 +1408,7 @@ document.getElementById("server-settings-about-cancel").addEventListener("click"
 
 document.getElementById("server-settings-url").addEventListener("input", (e) => {
   const input = e.target;
-  const cleaned = cleanServerSettingsSlug(input.value).slice(0, SERVER_NAME_MAX);
+  const cleaned = cleanServerSettingsSlug(input.value).slice(0, SERVER_SLUG_MAX);
   if (input.value !== cleaned) input.value = cleaned;
   setServerSettingsUrlStatus("");
   paintServerSettingsUrlActions();

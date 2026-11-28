@@ -36,6 +36,43 @@ def forum_is_locked(post):
     return bool(getattr(post, "locked", False))
 
 
+def last_replies_for_posts(database, server_id, posts):
+    post_ids = [post.id for post in posts if post and post.id]
+    if not post_ids:
+        return {}
+    latest_sub = (
+        database.query(
+            Forum_messages.post_id,
+            func.max(Forum_messages.id).label("mid"),
+        )
+        .filter(Forum_messages.post_id.in_(post_ids))
+        .group_by(Forum_messages.post_id)
+        .subquery()
+    )
+    rows = database.query(Forum_messages).join(latest_sub, Forum_messages.id == latest_sub.c.mid).all()
+    author_ids = [row.author_id for row in rows]
+    accounts = database.query(UserInfo).filter(UserInfo.id.in_(author_ids)).all() if author_ids else []
+    username_lookup = {account.id: account.username for account in accounts}
+    faces = avatar_lookup(accounts)
+    nick_map = nicknames_for_users(database, server_id, author_ids)
+    name_map = name_color_roles_by_user(database, server_id, author_ids)
+    packed = {}
+    for row in rows:
+        packed[row.post_id] = {
+            "author_id": row.author_id,
+            "author_username": username_lookup.get(row.author_id, ""),
+            "author_nickname": nick_map.get(row.author_id, ""),
+            "avatar": faces.get(row.author_id),
+            "name_role": name_map.get(row.author_id),
+            "body": row.content or "",
+            "created_at": str(row.created_at) if row.created_at else "",
+            "edited": bool(row.edited),
+            "mention_users": mention_user_map(database, row.content),
+            "mention_roles": mention_role_map(database, row.content),
+        }
+    return packed
+
+
 def encode_tag_ids(tag_ids):
     ids = []
     seen = set()
@@ -175,10 +212,10 @@ async def create_forum_post(create_forum: Forum_post_create, database: Session =
         "post_id": new_post.id,
         "server_id": server.id,
         "channel_id": channel_exist.id,
-        "content": {"id": new_post.id, "channel_id": new_post.channel_id, "author": new_post.author_id, "username": current_user.username, "avatar": public_avatar(current_user), "title": new_post.title, "body": new_post.body, "attachment": public_attachment, "tags": tag_objs, "message_count": new_post.message_count, "last_activity": str(new_post.last_activity_at), "edited": False, "sticky": False, "locked": False, "reactions": reactions_for_messages(database, "forum_post", [new_post.id], None).get(new_post.id, []), "mention_users": users_map, "mention_roles": roles_map, "mentioned_ids": pinged_ids, "name_role": name_color_role_for_user(database, server.id, current_user.id)}
+        "content": {"id": new_post.id, "channel_id": new_post.channel_id, "author": new_post.author_id, "username": current_user.username, "avatar": public_avatar(current_user), "title": new_post.title, "body": new_post.body, "attachment": public_attachment, "tags": tag_objs, "message_count": new_post.message_count, "last_activity": str(new_post.last_activity_at), "created_at": str(new_post.created_at) if new_post.created_at else "", "edited": False, "sticky": False, "locked": False, "reactions": reactions_for_messages(database, "forum_post", [new_post.id], None).get(new_post.id, []), "mention_users": users_map, "mention_roles": roles_map, "mentioned_ids": pinged_ids, "name_role": name_color_role_for_user(database, server.id, current_user.id), "last_reply": None}
     }
     await server_broadcast(server_id=server.id, payload=payload, database=database, exclude_user_id=current_user.id)
-    return {"id": new_post.id, "title": new_post.title, "body": new_post.body, "attachment": public_attachment, "tags": tag_objs, "message_count": new_post.message_count, "last_activity": str(new_post.last_activity_at), "edited": False, "sticky": False, "locked": False, "reactions": reactions, "mention_users": users_map, "mention_roles": roles_map}
+    return {"id": new_post.id, "title": new_post.title, "body": new_post.body, "attachment": public_attachment, "tags": tag_objs, "message_count": new_post.message_count, "last_activity": str(new_post.last_activity_at), "created_at": str(new_post.created_at) if new_post.created_at else "", "edited": False, "sticky": False, "locked": False, "reactions": reactions, "mention_users": users_map, "mention_roles": roles_map, "last_reply": None}
 
 @router.get("/get_forum_post/{channel_id}")
 async def get_forum_post(channel_id: int, database: Session = Depends(get_db), current_user: UserInfo = Depends(get_current_user), before_activity: datetime = None, before_id: int = None, q: str = None, tag_id: int = None):
@@ -216,6 +253,7 @@ async def get_forum_post(channel_id: int, database: Session = Depends(get_db), c
     mention_meta = decorate_ids(database, "forum_post", [post.id for post in post_list], [post.body for post in post_list], current_user.id)
     name_map = name_color_roles_by_user(database, server.id, author_ids)
     nick_map = nicknames_for_users(database, server.id, author_ids)
+    last_map = last_replies_for_posts(database, server.id, post_list)
 
     picked_posts = []
     for index, post in enumerate(post_list):
@@ -232,6 +270,7 @@ async def get_forum_post(channel_id: int, database: Session = Depends(get_db), c
             "tags": resolve_post_tags(decode_tag_ids(post.tags), catalog),
             "message_count": post.message_count,
             "last_activity": str(post.last_activity_at),
+            "created_at": str(post.created_at) if post.created_at else "",
             "edited": bool(post.edited),
             "sticky": forum_is_sticky(post),
             "locked": forum_is_locked(post),
@@ -239,6 +278,7 @@ async def get_forum_post(channel_id: int, database: Session = Depends(get_db), c
             "mentioned": mention_meta[index]["mentioned"],
             "mention_users": mention_meta[index]["mention_users"],
             "mention_roles": mention_meta[index]["mention_roles"],
+            "last_reply": last_map.get(post.id),
         })
     return {
         "channel_id": channel.id,
@@ -394,7 +434,19 @@ async def send_forum_message(forum_message: Forum_message_create, database: Sess
         "channel_id": post_exist.channel_id,
         "post_id": post_exist.id,
         "message_count": post_exist.message_count,
-        "last_activity": str(post_exist.last_activity_at)
+        "last_activity": str(post_exist.last_activity_at),
+        "last_reply": {
+            "author_id": current_user.id,
+            "author_username": current_user.username,
+            "author_nickname": nicknames_for_users(database, server.id, [current_user.id]).get(current_user.id, ""),
+            "avatar": public_avatar(current_user),
+            "name_role": name_color_role_for_user(database, server.id, current_user.id),
+            "body": new_message.content or "",
+            "created_at": str(new_message.created_at) if new_message.created_at else "",
+            "edited": bool(new_message.edited),
+            "mention_users": mention_user_map(database, new_message.content),
+            "mention_roles": mention_role_map(database, new_message.content),
+        },
     }
 
     await server_broadcast(server_id=server.id, payload=payload, database=database)
@@ -468,7 +520,7 @@ def get_forum_messages(post_id: int, database: Session = Depends(get_db), curren
 
     message_list = drop_blocked_rows(database, current_user.id, message_list, sender_attr="author_id")
 
-    author_ids = list({message.author_id for message in message_list})
+    author_ids = list({message.author_id for message in message_list} | {post_exist.author_id})
     accounts = database.query(UserInfo).filter(UserInfo.id.in_(author_ids)).all()
     username_lookup = {account.id: account.username for account in accounts}
     faces = avatar_lookup(accounts)
@@ -515,12 +567,14 @@ def get_forum_messages(post_id: int, database: Session = Depends(get_db), curren
             "id": post_exist.id,
             "author_id": post_exist.author_id,
             "author_username": author.username if author else "",
+            "author_nickname": nick_map.get(post_exist.author_id, ""),
             "avatar": public_avatar(author) if author else None,
             "name_role": name_color_role_for_user(database, server.id, post_exist.author_id),
             "title": post_exist.title,
             "body": post_exist.body or "",
             "attachment": post_attachments_public(post_exist.attachment),
             "tags": resolve_post_tags(decode_tag_ids(post_exist.tags), catalog),
+            "created_at": str(post_exist.created_at) if post_exist.created_at else "",
             "edited": bool(post_exist.edited),
             "sticky": forum_is_sticky(post_exist),
             "locked": forum_is_locked(post_exist),

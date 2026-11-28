@@ -202,7 +202,6 @@ function fillMediaStage(item) {
     vid.controls = true;
     vid.playsInline = true;
     stage.appendChild(vid);
-    watchMediaReadout(vid);
     return;
   }
   if (item.kind === "link") {
@@ -214,7 +213,6 @@ function fillMediaStage(item) {
       frame.allowFullscreen = true;
       frame.title = item.title || "Untitled media";
       stage.appendChild(frame);
-      watchMediaReadout(frame);
       return;
     }
   }
@@ -224,7 +222,6 @@ function fillMediaStage(item) {
     img.src = thumb;
     img.alt = item.title || "Untitled media";
     stage.appendChild(img);
-    watchMediaReadout(img);
     return;
   }
   const link = document.createElement("a");
@@ -233,22 +230,6 @@ function fillMediaStage(item) {
   link.rel = "noreferrer";
   link.textContent = item.url || "Link";
   stage.appendChild(link);
-  watchMediaReadout(stage.firstElementChild);
-}
-
-function watchMediaReadout(node) {
-  if (!node) return;
-  const pin = () => pinMediaReadout();
-  if (node.tagName === "IMG") {
-    if (node.complete) pin();
-    else node.addEventListener("load", pin);
-    return;
-  }
-  if (node.tagName === "VIDEO") {
-    node.addEventListener("loadedmetadata", pin);
-    return;
-  }
-  pin();
 }
 
 function openMediaItem(item) {
@@ -259,6 +240,7 @@ function openMediaItem(item) {
   const title = document.getElementById("media-channel-read-title");
   const body = document.getElementById("media-channel-read-body");
   const author = document.getElementById("media-channel-author");
+  const head = document.getElementById("media-channel-author-head");
   if (grid) grid.hidden = true;
   if (page) page.hidden = false;
   if (title) title.textContent = item ? (item.title || "Untitled media") : "Untitled media";
@@ -268,50 +250,37 @@ function openMediaItem(item) {
   }
   if (author) {
     author.replaceChildren();
-    const face = document.createElement("button");
-    face.type = "button";
-    face.className = "avatar-dot media-channel-author-face";
     const source = mediaFaceSource(item);
-    if (typeof paintUserFace === "function") paintUserFace(face, source, { userId: item.sender_id, name: item.sender_username, circle: true });
-    face.addEventListener("click", (event) => {
-      event.stopPropagation();
-      if (typeof openMiniProfile === "function") openMiniProfile(item.sender_id, face);
-    });
-    const name = document.createElement("button");
-    name.type = "button";
-    name.className = "media-channel-author-name";
-    name.textContent = item.sender_username || "Someone";
-    if (typeof applyServerNameColor === "function") applyServerNameColor(name, item.sender_id);
-    name.addEventListener("click", (event) => {
-      event.stopPropagation();
-      if (typeof openMiniProfile === "function") openMiniProfile(item.sender_id, name);
-    });
-    const role = document.createElement("div");
-    role.className = "media-channel-author-role";
-    role.textContent = item.sender_role || "";
-    const text = document.createElement("div");
-    text.appendChild(name);
-    if (item.sender_role) text.appendChild(role);
-    author.appendChild(face);
-    author.appendChild(text);
+    if (typeof paintUserFace === "function") paintUserFace(author, source, { userId: item.sender_id, name: item.sender_username, circle: true });
+    if (typeof bindMiniProfileTarget === "function") bindMiniProfileTarget(author, item.sender_id);
+  }
+  if (head) {
+    head.replaceChildren();
+    const name = document.createElement("span");
+    name.className = "cluster-name";
+    name.textContent = (item && item.sender_username) || "Someone";
+    if (typeof applyServerNameColor === "function") applyServerNameColor(name, item && item.sender_id);
+    if (typeof bindMiniProfileTarget === "function") bindMiniProfileTarget(name, item && item.sender_id);
+    head.appendChild(name);
+    if (item && item.sender_role) {
+      const role = document.createElement("span");
+      role.className = "cluster-time";
+      role.textContent = item.sender_role;
+      head.appendChild(role);
+    }
+    if (item && item.created_at) {
+      const time = document.createElement("span");
+      time.className = "cluster-time";
+      const stamp = typeof parseUtcTimestamp === "function" ? parseUtcTimestamp(item.created_at) : item.created_at;
+      time.textContent = typeof formatClusterTime === "function" ? formatClusterTime(stamp) : String(item.created_at);
+      head.appendChild(time);
+    }
   }
   fillMediaStage(item);
   showMediaButton("media-channel-add", false);
   showMediaButton("media-channel-filter", false);
   showMediaButton("media-channel-back", true);
   if (switching) paintMediaThread(item);
-  pinMediaReadout();
-}
-
-function pinMediaReadout() {
-  const stage = document.getElementById("media-channel-stage");
-  const media = stage && stage.querySelector("img, video, iframe");
-  const width = media ? Math.round(media.getBoundingClientRect().width) : 0;
-  ["media-channel-read-title", "media-channel-author", "media-channel-read-body", "media-channel-thread"].forEach((id) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.style.width = width > 0 ? width + "px" : "";
-  });
 }
 
 function showMediaChannelList() {
@@ -834,7 +803,6 @@ document.querySelectorAll("#media-channel-form [data-source]").forEach((btn) => 
 window.addEventListener("resize", () => {
   if (currentChannelType !== "media") return;
   if (mediaItemId == null) paintMediaChannelList();
-  else pinMediaReadout();
 });
 const mediaChannelDrop = document.getElementById("media-channel-view");
 if (mediaChannelDrop) {

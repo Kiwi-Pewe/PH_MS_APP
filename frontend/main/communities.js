@@ -423,6 +423,19 @@ function fillCommunityPostHead(host, post, opts) {
     more.addEventListener("click", (e) => openCommunityPostMenu(e, post));
     who.appendChild(more);
   }
+  if (opts.detail) {
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "icon-btn community-post-close";
+    close.title = "Close";
+    close.setAttribute("aria-label", "Close");
+    close.innerHTML = "&times;";
+    close.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeCommunityPost();
+    });
+    who.appendChild(close);
+  }
   host.appendChild(who);
   if (post && post.topics && post.topics.length) {
     const row = document.createElement("div");

@@ -86,6 +86,7 @@ function showPlaceSidebar(kind) {
   });
   const footer = document.getElementById("account-footer");
   if (footer) footer.style.display = kind === "settings" ? "none" : "flex";
+  if (typeof updateHomeBadge === "function") updateHomeBadge();
 }
 
 function applyPlaceChrome(opts) {
@@ -118,12 +119,16 @@ function applyPlaceChrome(opts) {
     hideMemberList();
   }
   if (typeof refreshAttentionGifs === "function") refreshAttentionGifs();
+  if (typeof syncMobilePlaceBar === "function") syncMobilePlaceBar();
 }
 
 function beginPlace(opts) {
   opts = opts || {};
   placeGen += 1;
   bodyGen += 1;
+  if (typeof closeMobileSearch === "function" && typeof mobileSearchScreenOpen === "function" && mobileSearchScreenOpen()) {
+    closeMobileSearch();
+  }
   if (opts.mini !== false && typeof closeMiniProfile === "function") closeMiniProfile();
   if (opts.settings && typeof closeSettingsChrome === "function") closeSettingsChrome();
   if (opts.serverSettings && typeof closeServerSettingsChrome === "function") closeServerSettingsChrome();

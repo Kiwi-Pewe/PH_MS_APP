@@ -79,8 +79,13 @@ function showMiniProfileIdentityMenu(e, type) {
   ]);
 }
 
+function profilePhoneNoEdit() {
+  return typeof oneiraIsPhone === "function" && oneiraIsPhone();
+}
+
 function openMiniProfileEditorPage() {
   if (!profileIsOwn) return;
+  if (profilePhoneNoEdit()) return;
   if (typeof closeMiniProfile === "function") closeMiniProfile();
   profileActivePageId = MINI_PROFILE_PAGE_ID;
   if (!profileEditing) enterProfileEdit();
@@ -464,23 +469,27 @@ async function voteProfileUser(next) {
 
 function paintProfileChrome() {
   const editBtn = document.getElementById("profile-edit-btn");
+  const mobileNote = document.getElementById("profile-mobile-edit-note");
   const actions = document.getElementById("profile-edit-actions");
   const label = document.getElementById("profile-owner-label");
   const note = document.getElementById("profile-limited-note");
+  const phone = profilePhoneNoEdit();
   paintProfileVotes();
-  if (editBtn) editBtn.hidden = !(profileIsOwn && !profileEditing);
+  if (phone && profileEditing) profileEditing = false;
+  if (editBtn) editBtn.hidden = phone || !(profileIsOwn && !profileEditing);
+  if (mobileNote) mobileNote.hidden = !(phone && profileIsOwn);
   if (actions) {
-    if (profileIsOwn && profileEditing) actions.removeAttribute("hidden");
+    if (profileIsOwn && profileEditing && !phone) actions.removeAttribute("hidden");
     else actions.setAttribute("hidden", "");
   }
   if (label) {
     label.textContent = profileIsOwn ? "" : (profileOwnerName() + (profileLimited ? " (limited)" : ""));
   }
   if (note) note.hidden = !profileLimited;
-  document.getElementById("main-grid").classList.toggle("is-profile-edit", !!(profileIsOwn && profileEditing));
+  document.getElementById("main-grid").classList.toggle("is-profile-edit", !!(profileIsOwn && profileEditing && !phone));
   const palette = document.getElementById("profile-palette");
-  if (palette) palette.hidden = !(profileIsOwn && profileEditing);
-  if (profileIsOwn && profileEditing && typeof renderProfilePalette === "function") renderProfilePalette();
+  if (palette) palette.hidden = !(profileIsOwn && profileEditing && !phone);
+  if (profileIsOwn && profileEditing && !phone && typeof renderProfilePalette === "function") renderProfilePalette();
   renderProfilePages();
   renderProfileBoard();
 }
@@ -554,6 +563,7 @@ async function saveProfileIdentity(identity) {
 
 function enterProfileEdit() {
   if (!profileIsOwn) return;
+  if (profilePhoneNoEdit()) return;
   profileEditing = true;
   if (typeof resetProfileSteamLink === "function") resetProfileSteamLink();
   profileDraft = cloneProfileLayout(profileSavedLayout);

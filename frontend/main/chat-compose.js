@@ -121,7 +121,7 @@ function enableChannelComposer(label) {
     return;
   }
   document.getElementById("channel-composer-input").disabled = false;
-  document.getElementById("channel-composer-input").placeholder = `Message ${label}`;
+  document.getElementById("channel-composer-input").placeholder = "Type Message";
   document.getElementById("channel-composer-send-btn").disabled = false;
   document.getElementById("channel-composer-plus-btn").disabled = !canAttachChannelMedia();
   document.getElementById("channel-composer-emoji-btn").disabled = false;

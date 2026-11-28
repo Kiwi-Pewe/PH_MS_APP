@@ -387,10 +387,11 @@ function ensureAdminProfileLayer() {
       "../shared/embed-frame.js?v=1",
       "../shared/gallery-frame.js?v=1",
       "profile-bridge.js?v=3",
-      "../main/profile-identity.js?v=21",
+      "../main/profile-identity.js?v=25",
       "../main/profile-comments.js?v=9",
-      "../main/profile-board.js?v=155",
-      "../main/mini-profile.js?v=47"
+      "../main/profile-board-phone.js?v=21",
+      "../main/profile-board.js?v=170",
+      "../main/mini-profile.js?v=54"
     ])).then(() => {
       if (typeof adminSyncProfileOwner === "function") adminSyncProfileOwner();
     });

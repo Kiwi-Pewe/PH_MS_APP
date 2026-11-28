@@ -338,7 +338,7 @@ function pickEmoji(item) {
   const end = el.selectionEnd;
   el.value = el.value.slice(0, start) + insert + el.value.slice(end);
   el.selectionStart = el.selectionEnd = start + insert.length;
-  el.focus();
+  if (!document.documentElement.classList.contains("oneira-phone")) el.focus();
   el.dispatchEvent(new Event("input"));
   recordEmojiUse(item.custom ? ("c:" + item.id) : item.name);
 }
@@ -460,6 +460,7 @@ function buildEmojiPickerBody() {
     sec.appendChild(buildEmojiGrid(cat.items));
     catalog.appendChild(sec);
   });
+  paintEmojiRailClose(rail);
 }
 
 function jumpEmojiCategory(id) {
@@ -534,11 +535,77 @@ function filterEmojiPicker(query) {
 // leave the window. Must divide by pageZoom() — accessibility zoom
 // makes client coords and style.left/top different spaces.
 // Place once per open — never re-place after async pack loads.
+const EMOJI_SHEET_KEEP = 0.75;
+let emojiSheetDrag = null;
+
+function emojiSheetHeight(picker) {
+  return (picker && picker.offsetHeight) || 1;
+}
+
+function setEmojiSheetShift(picker, y, animate) {
+  if (!picker) return;
+  picker.style.transition = animate ? "transform 180ms ease-out" : "none";
+  picker.style.transform = y ? ("translateY(" + y + "px)") : "translateY(0px)";
+}
+
+function resetEmojiSheetShift(picker) {
+  if (!picker) return;
+  picker.style.transition = "";
+  picker.style.transform = "";
+}
+
+function phoneEmojiPickerOpen() {
+  if (!document.documentElement.classList.contains("oneira-phone")) return false;
+  const picker = document.getElementById("emoji-picker");
+  return !!(picker && picker.style.display === "flex");
+}
+
+function paintPhoneEmojiTriggers() {
+  if (!document.documentElement.classList.contains("oneira-phone")) return;
+  const open = phoneEmojiPickerOpen();
+  document.querySelectorAll("#composer-emoji-btn, #channel-composer-emoji-btn, #announce-composer-emoji-btn, #forum-composer-emoji-btn, #community-compose-emoji-btn, #doc-body-emoji-btn, .edit-composer-emoji").forEach((btn) => {
+    btn.title = open ? "Keyboard" : "Emoji";
+    btn.setAttribute("aria-label", open ? "Keyboard" : "Emoji");
+    if (open) {
+      btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm1 3h2v2H5V9zm3 0h2v2H8V9zm3 0h2v2h-2V9zm3 0h2v2h-2V9zm3 0h2v2h-2V9zM5 13h2v2H5v-2zm3 0h8v2H8v-2zm9 0h2v2h-2v-2z"/></svg>';
+    } else {
+      btn.textContent = "🙂";
+    }
+  });
+}
+
+function paintEmojiRailClose(rail) {
+  if (!rail) return;
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "emoji-rail-btn emoji-rail-close";
+  closeBtn.title = "Close";
+  closeBtn.setAttribute("aria-label", "Close");
+  closeBtn.textContent = "\u00D7";
+  closeBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    closeEmojiPicker();
+  });
+  rail.appendChild(closeBtn);
+}
+
 function placeEmojiPickerAt(x, y) {
   const picker = document.getElementById("emoji-picker");
   if (!picker) return;
-  const z = typeof pageZoom === "function" ? pageZoom() : 1;
   picker.style.display = "flex";
+  if (document.documentElement.classList.contains("oneira-phone")) {
+    picker.style.left = "0px";
+    picker.style.right = "0px";
+    picker.style.top = "auto";
+    picker.style.bottom = "0px";
+    resetEmojiSheetShift(picker);
+    document.documentElement.classList.add("oneira-phone-emoji");
+    paintPhoneEmojiTriggers();
+    return;
+  }
+  picker.style.right = "";
+  picker.style.bottom = "";
+  const z = typeof pageZoom === "function" ? pageZoom() : 1;
   picker.style.left = (x / z) + "px";
   picker.style.top = (y / z) + "px";
   const rect = picker.getBoundingClientRect();
@@ -883,6 +950,7 @@ function openEmojiPicker(btn, input, clientX, clientY) {
   const picker = document.getElementById("emoji-picker");
   if (picker.style.display === "flex" && emojiPickerTarget === input) {
     closeEmojiPicker();
+    if (document.documentElement.classList.contains("oneira-phone") && input && typeof input.focus === "function") input.focus();
     return;
   }
   emojiPickerTarget = input;
@@ -894,6 +962,7 @@ function openEmojiPicker(btn, input, clientX, clientY) {
     y = rect.top;
   }
   placeEmojiPickerAt(x, y);
+  if (document.documentElement.classList.contains("oneira-phone") && input && typeof input.blur === "function") input.blur();
   paintEmojiAddButton();
   document.getElementById("emoji-picker-search").value = "";
   document.getElementById("emoji-picker-footer").textContent = "";
@@ -914,7 +983,18 @@ function openEmojiPicker(btn, input, clientX, clientY) {
 }
 
 function closeEmojiPicker() {
-  document.getElementById("emoji-picker").style.display = "none";
+  const picker = document.getElementById("emoji-picker");
+  emojiSheetDrag = null;
+  if (picker) {
+    picker.style.display = "none";
+    picker.style.left = "";
+    picker.style.right = "";
+    picker.style.top = "";
+    picker.style.bottom = "";
+    resetEmojiSheetShift(picker);
+  }
+  document.documentElement.classList.remove("oneira-phone-emoji");
+  paintPhoneEmojiTriggers();
   emojiPickerTarget = null;
   emojiReactionTarget = null;
   clearEmojiPreview();
@@ -968,7 +1048,11 @@ document.getElementById("community-compose-emoji-btn").addEventListener("click",
 });
 
 document.getElementById("emoji-picker").addEventListener("click", (e) => e.stopPropagation());
-document.addEventListener("click", () => closeEmojiPicker());
+document.addEventListener("click", (e) => {
+  const picker = document.getElementById("emoji-picker");
+  if (picker && picker.contains(e.target)) return;
+  closeEmojiPicker();
+});
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeEmojiPicker();
 });
@@ -1020,6 +1104,49 @@ document.getElementById("forum-body-input").addEventListener("input", () => {
 
 const emojiAddBtn = document.querySelector("#emoji-picker .emoji-add-btn");
 if (emojiAddBtn) emojiAddBtn.addEventListener("click", openEmojiSettingsFromPicker);
+
+const emojiSheetHandle = document.getElementById("emoji-picker-handle");
+if (emojiSheetHandle) {
+  emojiSheetHandle.addEventListener("click", (e) => e.stopPropagation());
+  emojiSheetHandle.addEventListener("pointerdown", (e) => {
+    const picker = document.getElementById("emoji-picker");
+    if (!picker || !document.documentElement.classList.contains("oneira-phone")) return;
+    if (picker.style.display !== "flex") return;
+    e.preventDefault();
+    e.stopPropagation();
+    emojiSheetHandle.setPointerCapture(e.pointerId);
+    let from = 0;
+    const match = /translateY\(([-\d.]+)px\)/.exec(picker.style.transform || "");
+    if (match) from = Number(match[1]) || 0;
+    emojiSheetDrag = { pointerId: e.pointerId, startY: e.clientY, from: from, height: emojiSheetHeight(picker) };
+    setEmojiSheetShift(picker, from, false);
+  });
+  emojiSheetHandle.addEventListener("pointermove", (e) => {
+    if (!emojiSheetDrag || e.pointerId !== emojiSheetDrag.pointerId) return;
+    const picker = document.getElementById("emoji-picker");
+    if (!picker) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setEmojiSheetShift(picker, Math.max(0, emojiSheetDrag.from + (e.clientY - emojiSheetDrag.startY)), false);
+  });
+  const endEmojiSheetDrag = (e) => {
+    if (!emojiSheetDrag || e.pointerId !== emojiSheetDrag.pointerId) return;
+    const picker = document.getElementById("emoji-picker");
+    const y = Math.max(0, emojiSheetDrag.from + (e.clientY - emojiSheetDrag.startY));
+    const height = emojiSheetDrag.height;
+    emojiSheetDrag = null;
+    e.stopPropagation();
+    if (!picker) return;
+    if (1 - (y / height) < EMOJI_SHEET_KEEP) {
+      setEmojiSheetShift(picker, height, true);
+      window.setTimeout(() => closeEmojiPicker(), 180);
+      return;
+    }
+    setEmojiSheetShift(picker, 0, true);
+  };
+  emojiSheetHandle.addEventListener("pointerup", endEmojiSheetDrag);
+  emojiSheetHandle.addEventListener("pointercancel", endEmojiSheetDrag);
+}
 
 buildEmojiPickerBody();
 highlightEmojiRail("frequent");

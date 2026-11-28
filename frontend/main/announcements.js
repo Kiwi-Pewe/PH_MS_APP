@@ -512,6 +512,11 @@ function patchAnnouncementReactions(postId, reactions) {
   const card = document.querySelector(`#announcements-posts .announce-post[data-post-id="${postId}"]`);
   const host = card && card.querySelector(".announce-reactions");
   if (host && post) fillAnnounceReactions(host, post);
+  if (typeof currentAnnounceCommentsPostId === "undefined" || currentAnnounceCommentsPostId == null) return;
+  const openPost = typeof commentThreadPost === "function" ? commentThreadPost(currentAnnounceCommentsPostId) : null;
+  if (openPost && Number(openPost.id) === Number(postId) && typeof paintAnnounceCommentsReactions === "function") {
+    paintAnnounceCommentsReactions(openPost);
+  }
 }
 
 function showPostContextMenu(e, post) {
@@ -799,8 +804,14 @@ function fillAnnouncePostEditor(card, post) {
     e.stopPropagation();
     confirmAnnouncementEdit(post);
   });
-  footer.appendChild(emojiBtn);
-  footer.appendChild(commentsWrap);
+  const tools = document.createElement("div");
+  tools.className = "announce-composer-tools";
+  const settings = document.createElement("div");
+  settings.className = "announce-composer-settings";
+  settings.appendChild(commentsWrap);
+  tools.appendChild(emojiBtn);
+  tools.appendChild(settings);
+  footer.appendChild(tools);
   footer.appendChild(confirmBtn);
 
   editor.appendChild(main);

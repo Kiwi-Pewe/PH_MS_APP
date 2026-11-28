@@ -185,4 +185,5 @@ function setHeaderDescription(elementId, text) {
   const value = (text || "").trim();
   el.textContent = value;
   el.hidden = !value;
+  if (typeof syncMobilePlaceBar === "function") syncMobilePlaceBar();
 }

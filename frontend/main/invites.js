@@ -32,6 +32,7 @@ let inviteSettingsRoles = [];
 let inviteSettingsPicked = [];
 
 document.getElementById("invite-modal-close").addEventListener("click", closeInviteModal);
+document.getElementById("invite-modal-cancel").addEventListener("click", closeInviteModal);
 document.getElementById("invite-modal-overlay").addEventListener("click", (e) => {
   if (e.target.id === "invite-modal-overlay") closeInviteModal();
 });

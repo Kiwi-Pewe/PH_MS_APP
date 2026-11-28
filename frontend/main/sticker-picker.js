@@ -217,6 +217,7 @@ function buildStickerPickerBody() {
     empty.className = "emoji-section-empty";
     empty.textContent = "No stickers from your servers yet.";
     catalog.appendChild(empty);
+    if (typeof paintEmojiRailClose === "function") paintEmojiRailClose(rail);
     return;
   }
 
@@ -252,6 +253,7 @@ function buildStickerPickerBody() {
 
   const first = customStickerPacks[0];
   if (first && typeof highlightEmojiRail === "function") highlightEmojiRail("sticker-" + first.server_id);
+  if (typeof paintEmojiRailClose === "function") paintEmojiRailClose(rail);
 }
 
 function filterStickerPicker(query) {

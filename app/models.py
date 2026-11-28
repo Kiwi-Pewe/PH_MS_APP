@@ -129,6 +129,8 @@ class Parties(Base):
     icon_key = Column(String)
     created_by_id = Column(Integer, ForeignKey("users.id"))
     created_at = Column(DateTime, server_default=func.now())
+    friends_only = Column(Boolean, default=True)
+    allow_friends_of_friends = Column(Boolean, default=False)
 
 class Party_members(Base):
     __tablename__ = "party_members"

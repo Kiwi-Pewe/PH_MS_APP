@@ -175,6 +175,12 @@ function clearMemberRailQuery() {
   if (memberListScope) renderMemberList();
 }
 
+function notifyMobileSearchMembers() {
+  if (typeof paintMobileSearchMembers === "function" && typeof mobileSearchScreenOpen === "function" && mobileSearchScreenOpen() && typeof mobileSearchTab !== "undefined" && mobileSearchTab === "members") {
+    paintMobileSearchMembers();
+  }
+}
+
 function renderMemberList() {
   const body = document.getElementById("member-list-body");
   body.innerHTML = "";
@@ -184,6 +190,7 @@ function renderMemberList() {
     empty.className = "member-rail-empty";
     empty.textContent = "No members found";
     body.appendChild(empty);
+    notifyMobileSearchMembers();
     return;
   }
 
@@ -198,6 +205,7 @@ function renderMemberList() {
         paintUserFace(face, member, { name: member.username, userId: member.id });
       }
     });
+    notifyMobileSearchMembers();
     return;
   }
 
@@ -235,6 +243,7 @@ function renderMemberList() {
     appendMemberGroup(body, "Online", online, null, "online");
   }
   appendMemberGroup(body, "Offline", offline, null, "offline");
+  notifyMobileSearchMembers();
 }
 
 function memberGroupKey(member) {
@@ -575,7 +584,7 @@ function paintMiniProfilePresence(status) {
 }
 
 function applyPresence(userId, status) {
-  const member = memberList.find(m => m.id === userId);
+  const member = memberList.find((m) => String(m.id) === String(userId));
   if (member) {
     member.status = status;
     placeMemberRow(member);

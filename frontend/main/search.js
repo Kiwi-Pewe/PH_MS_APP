@@ -45,6 +45,7 @@ function parkSearchResultsPanel() {
 }
 
 function applySearchLayout() {
+  if (typeof mobileSearchScreenOpen === "function" && mobileSearchScreenOpen()) return;
   const grid = document.getElementById("main-grid");
   const panel = document.getElementById("search-results-panel");
   const main = document.getElementById("main-panel");
@@ -81,10 +82,11 @@ function applySearchLayout() {
 function syncSearchInputValues(source) {
   const chatInput = document.getElementById("chat-search-input");
   const railInput = document.getElementById("rail-search-input");
-  if (!chatInput || !railInput) return;
+  const mobileInput = document.getElementById("mobile-search-input");
   const value = source && source.value != null ? source.value : (activeSearchInput()?.value || "");
-  chatInput.value = value;
-  railInput.value = value;
+  if (chatInput) chatInput.value = value;
+  if (railInput) railInput.value = value;
+  if (mobileInput && source !== mobileInput) mobileInput.value = value;
 }
 
 function syncChatSearchPlacement() {
@@ -101,11 +103,16 @@ function setChatSearchPlaceholder(text) {
   const value = (text || "Search").trim() || "Search";
   const chatInput = document.getElementById("chat-search-input");
   const railInput = document.getElementById("rail-search-input");
+  const mobileInput = document.getElementById("mobile-search-input");
   if (chatInput) chatInput.placeholder = value;
   if (railInput) railInput.placeholder = value;
+  if (mobileInput) mobileInput.placeholder = "Search";
 }
 
 function activeSearchInput() {
+  if (typeof mobileSearchScreenOpen === "function" && mobileSearchScreenOpen()) {
+    return document.getElementById("mobile-search-input");
+  }
   if (memberListIsVisible()) return document.getElementById("rail-search-input");
   return document.getElementById("chat-search-input");
 }
@@ -172,7 +179,7 @@ function resetSearchFilters() {
 }
 
 function paintSearchChips() {
-  ["chat-search-chips", "rail-search-chips"].forEach((id) => {
+  ["chat-search-chips", "rail-search-chips", "mobile-search-chips"].forEach((id) => {
     const host = document.getElementById(id);
     if (!host) return;
     host.replaceChildren();
@@ -207,6 +214,7 @@ function paintSearchChips() {
       host.appendChild(el);
     });
   });
+  if (typeof onMobileSearchFiltersChanged === "function") onMobileSearchFiltersChanged();
 }
 
 function removeSearchChip(key) {
@@ -297,6 +305,8 @@ function appendSearchFilterRows(menu) {
     menu.appendChild(btn);
   });
 
+  if (document.documentElement.classList.contains("oneira-phone")) return;
+
   const histHead = document.createElement("div");
   histHead.className = "search-dropdown-history-head";
   const histTitle = document.createElement("div");
@@ -334,6 +344,7 @@ function appendSearchFilterRows(menu) {
 }
 
 function openSearchDropdown() {
+  if (typeof mobileSearchScreenOpen === "function" && mobileSearchScreenOpen()) return;
   closeSearchDropdown();
   const input = activeSearchInput();
   if (!input) return;
@@ -656,6 +667,7 @@ function pickSearchMore() {
 }
 
 function ensureSearchRail() {
+  if (typeof mobileSearchScreenOpen === "function" && mobileSearchScreenOpen()) return;
   if (resolvedSearchStyle() === "fullscreen") return;
   if (memberListIsVisible()) return;
   searchRailForced = true;
@@ -702,31 +714,78 @@ function clearSearchAndClose() {
   closeSearchResults();
 }
 
+function searchResultsHost() {
+  if (typeof mobileSearchScreenOpen === "function" && mobileSearchScreenOpen()) {
+    return {
+      body: document.getElementById("mobile-search-body"),
+      footer: document.getElementById("mobile-search-footer"),
+      title: null,
+    };
+  }
+  return {
+    body: document.getElementById("search-results-body"),
+    footer: document.getElementById("search-results-footer"),
+    title: document.getElementById("search-results-title"),
+  };
+}
+
+function mergedSearchHas() {
+  const seen = {};
+  const out = [];
+  const extra = typeof extraSearchHas === "function" ? extraSearchHas() : [];
+  (searchFilters.has || []).concat(extra).forEach((item) => {
+    if (!item || seen[item]) return;
+    seen[item] = true;
+    out.push(item);
+  });
+  return out;
+}
+
 async function runSearch(page) {
+  if (typeof mobileSearchScreenOpen === "function" && mobileSearchScreenOpen() && mobileSearchTab === "members") {
+    if (typeof paintMobileSearchMembers === "function") paintMobileSearchMembers();
+    return;
+  }
+  const pinsTab = typeof mobileSearchScreenOpen === "function" && mobileSearchScreenOpen() && mobileSearchTab === "pins";
+  if (pinsTab && typeof mobileSearchPinsUseQuery === "function" && !mobileSearchPinsUseQuery()) {
+    if (typeof paintMobileSearchPins === "function") paintMobileSearchPins(1);
+    return;
+  }
   const scope = resolveSearchScope();
-  if (!scope) return;
+  if (!scope) {
+    if (typeof mobileSearchScreenOpen === "function" && mobileSearchScreenOpen() && typeof paintMobileSearchEmpty === "function") {
+      paintMobileSearchEmpty("No messages matched that search.");
+    }
+    return;
+  }
   syncSearchInputValues(activeSearchInput());
   const content = ((activeSearchInput() && activeSearchInput().value) || "").trim();
+  const hasItems = mergedSearchHas();
   const hasFilters = searchFilters.author_id != null
     || searchFilters.channel_id != null
     || searchFilters.mentions_user_id != null
-    || (searchFilters.has && searchFilters.has.length)
+    || hasItems.length
     || searchFilters.pinned != null
     || searchFilters.before
     || searchFilters.after
     || searchFilters.during;
   if (!content && !hasFilters) {
+    if (typeof mobileSearchScreenOpen === "function" && mobileSearchScreenOpen() && typeof paintMobileSearchEmpty === "function") {
+      paintMobileSearchEmpty("No messages matched that search.");
+      return;
+    }
     closeSearchResults();
     return;
   }
 
   ensureSearchRail();
   syncSearchInputValues();
-  showSearchResultsMode(true);
+  if (!(typeof mobileSearchScreenOpen === "function" && mobileSearchScreenOpen())) showSearchResultsMode(true);
   searchPage = Math.max(1, page || 1);
-  const body = document.getElementById("search-results-body");
-  const footer = document.getElementById("search-results-footer");
-  const title = document.getElementById("search-results-title");
+  const host = searchResultsHost();
+  const body = host.body;
+  const footer = host.footer;
+  const title = host.title;
   if (title) title.textContent = "Search Results";
   if (body) {
     body.replaceChildren();
@@ -748,8 +807,8 @@ async function runSearch(page) {
     author_id: searchFilters.author_id,
     channel_id: searchFilters.channel_id,
     mentions_user_id: searchFilters.mentions_user_id,
-    has: searchFilters.has || [],
-    pinned: searchFilters.pinned,
+    has: hasItems,
+    pinned: pinsTab ? true : searchFilters.pinned,
     before: searchFilters.before,
     after: searchFilters.after,
     during: searchFilters.during,
@@ -773,20 +832,22 @@ async function runSearch(page) {
       }
       return;
     }
-    pushSearchHistory({
-      content: content,
-      author_id: searchFilters.author_id,
-      author_name: searchFilters.author_name,
-      channel_id: searchFilters.channel_id,
-      channel_name: searchFilters.channel_name,
-      mentions_user_id: searchFilters.mentions_user_id,
-      mentions_name: searchFilters.mentions_name,
-      has: (searchFilters.has || []).slice(),
-      pinned: searchFilters.pinned,
-      before: searchFilters.before,
-      after: searchFilters.after,
-      during: searchFilters.during,
-    });
+    if (!document.documentElement.classList.contains("oneira-phone")) {
+      pushSearchHistory({
+        content: content,
+        author_id: searchFilters.author_id,
+        author_name: searchFilters.author_name,
+        channel_id: searchFilters.channel_id,
+        channel_name: searchFilters.channel_name,
+        mentions_user_id: searchFilters.mentions_user_id,
+        mentions_name: searchFilters.mentions_name,
+        has: (searchFilters.has || []).slice(),
+        pinned: searchFilters.pinned,
+        before: searchFilters.before,
+        after: searchFilters.after,
+        during: searchFilters.during,
+      });
+    }
     paintSearchResults(data);
   } catch (e) {
     if (body) {
@@ -800,9 +861,10 @@ async function runSearch(page) {
 }
 
 function paintSearchResults(data) {
-  const body = document.getElementById("search-results-body");
-  const footer = document.getElementById("search-results-footer");
-  const title = document.getElementById("search-results-title");
+  const host = searchResultsHost();
+  const body = host.body;
+  const footer = host.footer;
+  const title = host.title;
   if (!body) return;
   body.replaceChildren();
   const total = data.total || 0;
@@ -951,6 +1013,7 @@ async function revealSearchComment(postId, commentId) {
 }
 
 async function jumpToSearchResult(row) {
+  if (typeof closeMobileSearch === "function" && mobileSearchScreenOpen()) closeMobileSearch();
   const kind = row.message_kind || row.chat_kind;
   const messageId = row.id;
   if (!kind || !messageId) return;

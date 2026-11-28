@@ -1,6 +1,6 @@
 let currentListItems = [];
 let listMoveTargets = [];
-let listCompletedOpen = false;
+let listCompletedOpen = true;
 let openListThreadId = null;
 let openListNoteId = null;
 let listNoteEditing = false;
@@ -59,7 +59,11 @@ function renderList() {
   const done = currentListItems.filter((item) => item.completed);
   paintListComposer();
   open.forEach((item) => openHost.appendChild(buildListBlock(item)));
-  if (toggle) toggle.textContent = done.length + " Completed";
+  if (toggle) {
+    toggle.textContent = (listCompletedOpen ? "Hide " : "Show ") + done.length + " Completed";
+    toggle.setAttribute("aria-pressed", listCompletedOpen ? "true" : "false");
+    toggle.classList.toggle("is-open", listCompletedOpen);
+  }
   doneHost.hidden = !listCompletedOpen;
   if (listCompletedOpen) done.forEach((item) => doneHost.appendChild(buildListBlock(item)));
 }
@@ -340,7 +344,7 @@ function removeListItem(itemId) {
 async function loadListItems(channelId) {
   currentListItems = [];
   listMoveTargets = [];
-  listCompletedOpen = false;
+  listCompletedOpen = true;
   openListThreadId = null;
   editingListItemId = null;
   closeListNote();

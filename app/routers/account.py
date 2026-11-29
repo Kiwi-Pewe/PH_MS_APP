@@ -101,7 +101,7 @@ def begin_recovery_session(database, user, request: Request, response: Response)
         database.commit()
         return {"mfa_required": True, "username": user.username, "recovery": True}
     session_row = stamp_new_session(database, user.id, request)
-    set_session_cookie(response, session_row.session_id, request)
+    set_session_cookie(response, session_row.session_id)
     return {"id": user.id, "username": user.username, "display_name": public_display_name(user), "mfa_required": False, "recovery": True}
 
 def client_ip(request: Request):
@@ -162,15 +162,10 @@ def stamp_new_session(database, user_id, request: Request):
     database.refresh(row)
     return row
 
-def cookie_https(request: Request):
-    return request.url.scheme == "https"
-
-
-def set_session_cookie(response: Response, session_id, request: Request):
-    https = cookie_https(request)
+def set_session_cookie(response: Response, session_id):
     response.set_cookie(
-        samesite="none" if https else "lax",
-        secure=https,
+        samesite="none",
+        secure=True,
         path="/",
         key="session_id",
         value= session_id,
@@ -179,12 +174,11 @@ def set_session_cookie(response: Response, session_id, request: Request):
     )
 
 
-def clear_session_cookie(response: Response, request: Request):
-    https = cookie_https(request)
+def clear_session_cookie(response: Response):
     response.delete_cookie(
         key="session_id",
-        samesite="none" if https else "lax",
-        secure=https,
+        samesite="none",
+        secure=True,
         path="/"
     )
 
@@ -273,7 +267,7 @@ def login_account(account: Account_login, request: Request, response: Response, 
         return {"mfa_required": True, "username": existing_user.username}
 
     session_row = stamp_new_session(database, existing_user.id, request)
-    set_session_cookie(response, session_row.session_id, request)
+    set_session_cookie(response, session_row.session_id)
     issued = issue_recovery_code_if_missing(existing_user, database)
     payload = {"id": existing_user.id, "username": existing_user.username, "display_name": public_display_name(existing_user), "mfa_required": False}
     if issued:
@@ -298,7 +292,7 @@ def login_account_mfa(account: Account_login_mfa, request: Request, response: Re
     user.mfa_challenge_until = None
     database.commit()
     session_row = stamp_new_session(database, user.id, request)
-    set_session_cookie(response, session_row.session_id, request)
+    set_session_cookie(response, session_row.session_id)
     issued = None if user.recovery_reset_pending else issue_recovery_code_if_missing(user, database)
     payload = {"id": user.id, "username": user.username, "display_name": public_display_name(user), "mfa_required": False, "recovery": bool(user.recovery_reset_pending)}
     if issued:
@@ -328,7 +322,7 @@ async def logout_account(request: Request, response:Response, session_id: str = 
         await end_phone_for_logout(database, existing_session.account_id)
         database.delete(existing_session)
         database.commit()
-        clear_session_cookie(response, request)
+        clear_session_cookie(response)
     return
 
 @router.post("/register", status_code = 201)
@@ -368,7 +362,7 @@ def create_account(account: Account_register, request: Request, response: Respon
     database.commit()
     database.refresh(info)
     session_row = stamp_new_session(database, info.id, request)
-    set_session_cookie(response, session_row.session_id, request)
+    set_session_cookie(response, session_row.session_id)
     return {
         "id": info.id,
         "username": info.username,
@@ -527,7 +521,7 @@ def revoke_account_device(target: Account_revoke_session, current_user: UserInfo
 def revoke_all_account_devices(request: Request, response: Response, current_user: UserInfo = Depends(get_current_user), database: Session = Depends(get_db)):
     database.query(Active_Sessions).filter(Active_Sessions.account_id == current_user.id).delete()
     database.commit()
-    clear_session_cookie(response, request)
+    clear_session_cookie(response)
     return {"ok": True}
 
 @router.post("/account_mfa/begin")
@@ -610,5 +604,5 @@ def delete_own_account_route(
     from app.site_moderation import delete_own_account
     delete_own_account(database, current_user)
     database.commit()
-    clear_session_cookie(response, request)
+    clear_session_cookie(response)
     return {"ok": True}
